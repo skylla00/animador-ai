@@ -1,1 +1,5 @@
-// Controles de visibilidade dos widgets e selecao de presets do HUD.
+/**
+ * HudCustomizer.tsx — PERSONALIZAÇÃO DO HUD
+ * Menu rápido para ligar/desligar widgets e salvar/restaurar presets de layout
+ * (Modo Foco, Modo Animação, Modo Pintura IA). Opera sobre o useHudStore.
+ */

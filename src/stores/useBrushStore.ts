@@ -1,1 +1,5 @@
-// Estado do pincel ativo, cor, tamanho, opacidade e estabilizacao.
+/**
+ * useBrushStore.ts — ESTADO DO PINCEL
+ * Guarda o pincel ativo (1 a 7), a cor, o tamanho, a opacidade e a estabilização.
+ * É a fonte única de verdade para BrushDock e para o motor do canvas.
+ */
