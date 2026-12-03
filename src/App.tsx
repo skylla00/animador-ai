@@ -1,1 +1,5 @@
-// Composicao raiz prevista: canvas em tela cheia e HudManager flutuante.
+/**
+ * App.tsx — COMPOSIÇÃO RAIZ
+ * Apenas monta a tela: Canvas em tela cheia (100vw x 100vh) + HudManager por cima.
+ * Zero lógica de negócio ou de desenho aqui.
+ */
