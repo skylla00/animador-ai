@@ -1,18 +1,17 @@
-import { useCanvasEngine } from "./useCanvasEngine";
-import type { CanvasTool } from "./types";
+import type { useCanvasEngine } from "./useCanvasEngine";
 
 interface DrawingCanvasProps {
-  tool: CanvasTool | null;
+  engine: ReturnType<typeof useCanvasEngine>;
 }
 
-export default function DrawingCanvas({ tool }: DrawingCanvasProps) {
+export default function DrawingCanvas({ engine }: DrawingCanvasProps) {
   const {
     canvasRef,
     handlePointerDown,
     handlePointerMove,
     handlePointerUp,
     handlePointerCancel,
-  } = useCanvasEngine(tool);
+  } = engine;
 
   return (
     <section
