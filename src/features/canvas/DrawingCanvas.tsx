@@ -1,17 +1,18 @@
 import { useCanvasEngine } from "./useCanvasEngine";
+import type { CanvasTool } from "./types";
 
 interface DrawingCanvasProps {
-  isPenActive: boolean;
+  tool: CanvasTool | null;
 }
 
-export default function DrawingCanvas({ isPenActive }: DrawingCanvasProps) {
+export default function DrawingCanvas({ tool }: DrawingCanvasProps) {
   const {
     canvasRef,
     handlePointerDown,
     handlePointerMove,
     handlePointerUp,
     handlePointerCancel,
-  } = useCanvasEngine(isPenActive);
+  } = useCanvasEngine(tool);
 
   return (
     <section
