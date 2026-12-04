@@ -1,5 +1,6 @@
 import { useState } from "react";
 import DrawingCanvas from "./features/canvas/DrawingCanvas";
+import { useCanvasEngine } from "./features/canvas/useCanvasEngine";
 import type { CanvasTool } from "./features/canvas/types";
 
 const iconStyle = {
@@ -29,18 +30,20 @@ export default function App() {
     cursor: "pointer",
   });
 
-  const utilityButtonStyle = {
+  const utilityButtonStyle = (isEnabled: boolean) => ({
     display: "inline-flex",
     width: 38,
     height: 38,
     alignItems: "center",
     justifyContent: "center",
-    border: "1px solid #414247",
+    border: `1px solid ${isEnabled ? "#48494e" : "#414247"}`,
     borderRadius: 8,
-    background: "#303136",
-    color: "#777980",
-    cursor: "not-allowed",
-  };
+    background: isEnabled ? "#303136" : "#292a2e",
+    color: isEnabled ? "#c8c9ce" : "#777980",
+    cursor: isEnabled ? "pointer" : "not-allowed",
+  });
+
+  const canvasEngine = useCanvasEngine(tool);
 
   return (
     <main
@@ -115,10 +118,11 @@ export default function App() {
           <button
             type="button"
             className="rounded-lg border p-2"
-            style={utilityButtonStyle}
+            style={utilityButtonStyle(canvasEngine.canUndo)}
             aria-label="Desfazer"
-            title="Desfazer (indisponível nesta etapa)"
-            disabled
+            title="Desfazer (Ctrl+Z)"
+            disabled={!canvasEngine.canUndo}
+            onClick={canvasEngine.undo}
           >
             <svg viewBox="0 0 24 24" aria-hidden="true" style={iconStyle}>
               <path d="M9 14 4 9l5-5" />
@@ -128,10 +132,11 @@ export default function App() {
           <button
             type="button"
             className="rounded-lg border p-2"
-            style={utilityButtonStyle}
+            style={utilityButtonStyle(canvasEngine.canRedo)}
             aria-label="Refazer"
-            title="Refazer (indisponível nesta etapa)"
-            disabled
+            title="Refazer (Ctrl+Y)"
+            disabled={!canvasEngine.canRedo}
+            onClick={canvasEngine.redo}
           >
             <svg viewBox="0 0 24 24" aria-hidden="true" style={iconStyle}>
               <path d="m15 14 5-5-5-5" />
@@ -141,7 +146,7 @@ export default function App() {
         </div>
       </header>
 
-      <DrawingCanvas tool={tool} />
+      <DrawingCanvas engine={canvasEngine} />
     </main>
   );
 }
