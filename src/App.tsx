@@ -1,5 +1,6 @@
 import { useState } from "react";
 import DrawingCanvas from "./features/canvas/DrawingCanvas";
+import type { CanvasTool } from "./features/canvas/types";
 
 const iconStyle = {
   width: 18,
@@ -12,7 +13,7 @@ const iconStyle = {
 };
 
 export default function App() {
-  const [isPenActive, setIsPenActive] = useState(true);
+  const [tool, setTool] = useState<CanvasTool | null>("pen");
 
   const toolButtonStyle = (isActive: boolean) => ({
     display: "inline-flex",
@@ -77,11 +78,11 @@ export default function App() {
           <button
             type="button"
             className="rounded-lg border p-2"
-            style={toolButtonStyle(isPenActive)}
+            style={toolButtonStyle(tool === "pen")}
             aria-label="Lápis"
-            aria-pressed={isPenActive}
+            aria-pressed={tool === "pen"}
             title="Lápis"
-            onClick={() => setIsPenActive((active) => !active)}
+            onClick={() => setTool((current) => current === "pen" ? null : "pen")}
           >
             <svg viewBox="0 0 24 24" aria-hidden="true" style={iconStyle}>
               <path d="m4 20 4.5-1 10.9-10.9a2.1 2.1 0 0 0-3-3L5.5 16 4 20Z" />
@@ -91,11 +92,13 @@ export default function App() {
           <button
             type="button"
             className="rounded-lg border p-2"
-            style={toolButtonStyle(false)}
+            style={toolButtonStyle(tool === "eraser")}
             aria-label="Borracha"
-            aria-disabled="true"
-            title="Borracha (indisponível nesta etapa)"
-            disabled
+            aria-pressed={tool === "eraser"}
+            title="Borracha"
+            onClick={() =>
+              setTool((current) => current === "eraser" ? null : "eraser")
+            }
           >
             <svg viewBox="0 0 24 24" aria-hidden="true" style={iconStyle}>
               <path d="m7.5 19-4-4a2.1 2.1 0 0 1 0-3l8-8a2.1 2.1 0 0 1 3 0l6 6a2.1 2.1 0 0 1 0 3l-6 6H7.5Z" />
@@ -138,7 +141,7 @@ export default function App() {
         </div>
       </header>
 
-      <DrawingCanvas isPenActive={isPenActive} />
+      <DrawingCanvas tool={tool} />
     </main>
   );
 }

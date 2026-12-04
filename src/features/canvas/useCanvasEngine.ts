@@ -1,8 +1,8 @@
 import { useRef } from "react";
 import type { PointerEvent as ReactPointerEvent } from "react";
-import type { CanvasPoint } from "./types";
+import type { CanvasPoint, CanvasTool } from "./types";
 
-export function useCanvasEngine(isPenActive: boolean) {
+export function useCanvasEngine(tool: CanvasTool | null) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const isDrawing = useRef(false);
   const lastPoint = useRef<CanvasPoint | null>(null);
@@ -23,7 +23,7 @@ export function useCanvasEngine(isPenActive: boolean) {
   const handlePointerDown = (
     event: ReactPointerEvent<HTMLCanvasElement>,
   ) => {
-    if (!isPenActive) return;
+    if (!tool) return;
 
     const canvas = event.currentTarget;
     const context = canvas.getContext("2d");
@@ -35,9 +35,11 @@ export function useCanvasEngine(isPenActive: boolean) {
     canvas.setPointerCapture(event.pointerId);
 
     contextRef.current = context;
+    context.globalCompositeOperation =
+      tool === "eraser" ? "destination-out" : "source-over";
     context.strokeStyle = "#000000";
     context.fillStyle = "#000000";
-    context.lineWidth = 4;
+    context.lineWidth = tool === "eraser" ? 28 : 4;
     context.lineCap = "round";
     context.lineJoin = "round";
 
