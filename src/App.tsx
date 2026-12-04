@@ -1,8 +1,6 @@
 import { useState } from "react";
 import DrawingCanvas from "./features/canvas/DrawingCanvas";
 
-type Tool = "pencil" | "eraser";
-
 const iconStyle = {
   width: 18,
   height: 18,
@@ -14,9 +12,7 @@ const iconStyle = {
 };
 
 export default function App() {
-  const [activeTool, setActiveTool] = useState<Tool>("pencil");
-  const [color, setColor] = useState("#252525");
-  const [size, setSize] = useState(8);
+  const [isPenActive, setIsPenActive] = useState(true);
 
   const toolButtonStyle = (isActive: boolean) => ({
     display: "inline-flex",
@@ -81,11 +77,11 @@ export default function App() {
           <button
             type="button"
             className="rounded-lg border p-2"
-            style={toolButtonStyle(activeTool === "pencil")}
+            style={toolButtonStyle(isPenActive)}
             aria-label="Lápis"
-            aria-pressed={activeTool === "pencil"}
+            aria-pressed={isPenActive}
             title="Lápis"
-            onClick={() => setActiveTool("pencil")}
+            onClick={() => setIsPenActive((active) => !active)}
           >
             <svg viewBox="0 0 24 24" aria-hidden="true" style={iconStyle}>
               <path d="m4 20 4.5-1 10.9-10.9a2.1 2.1 0 0 0-3-3L5.5 16 4 20Z" />
@@ -95,11 +91,11 @@ export default function App() {
           <button
             type="button"
             className="rounded-lg border p-2"
-            style={toolButtonStyle(activeTool === "eraser")}
+            style={toolButtonStyle(false)}
             aria-label="Borracha"
-            aria-pressed={activeTool === "eraser"}
-            title="Borracha"
-            onClick={() => setActiveTool("eraser")}
+            aria-disabled="true"
+            title="Borracha (indisponível nesta etapa)"
+            disabled
           >
             <svg viewBox="0 0 24 24" aria-hidden="true" style={iconStyle}>
               <path d="m7.5 19-4-4a2.1 2.1 0 0 1 0-3l8-8a2.1 2.1 0 0 1 3 0l6 6a2.1 2.1 0 0 1 0 3l-6 6H7.5Z" />
@@ -107,70 +103,6 @@ export default function App() {
             </svg>
           </button>
         </div>
-
-        <div
-          className="h-7 border-l"
-          aria-hidden="true"
-          style={{ height: 28, borderLeft: "1px solid #48494e" }}
-        />
-
-        <label
-          className="flex items-center gap-2 text-sm"
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: 8,
-            color: "#d5d6da",
-            fontSize: 13,
-          }}
-        >
-          Cor
-          <input
-            type="color"
-            value={color}
-            aria-label="Cor do traço"
-            onChange={(event) => setColor(event.currentTarget.value)}
-            style={{
-              width: 34,
-              height: 34,
-              padding: 3,
-              border: "1px solid #48494e",
-              borderRadius: 8,
-              background: "#303136",
-              cursor: "pointer",
-            }}
-          />
-        </label>
-
-        <label
-          className="flex min-w-40 items-center gap-3 text-sm"
-          style={{
-            display: "flex",
-            minWidth: 160,
-            alignItems: "center",
-            gap: 10,
-            color: "#d5d6da",
-            fontSize: 13,
-          }}
-        >
-          Espessura
-          <input
-            type="range"
-            min={1}
-            max={64}
-            value={size}
-            aria-label="Espessura do traço"
-            onChange={(event) => setSize(Number(event.currentTarget.value))}
-            className="w-28 accent-blue-400"
-            style={{ width: 112, accentColor: "#8ba8ff", cursor: "pointer" }}
-          />
-          <output
-            className="w-6 text-right tabular-nums"
-            style={{ width: 24, textAlign: "right", color: "#aeb0b6" }}
-          >
-            {size}
-          </output>
-        </label>
 
         <div
           className="ml-auto flex items-center gap-2"
@@ -206,7 +138,7 @@ export default function App() {
         </div>
       </header>
 
-      <DrawingCanvas />
+      <DrawingCanvas isPenActive={isPenActive} />
     </main>
   );
 }

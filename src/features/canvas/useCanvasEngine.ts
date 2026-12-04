@@ -1,7 +1,88 @@
-/**
- * useCanvasEngine.ts — MOTOR DO CANVAS
- * Cérebro de interação: captura eventos de mouse/caneta (pointer events),
- * controla zoom e pan, e gerencia a pilha de Undo/Redo.
- * Desenha direto no contexto 2D via useRef, fora do ciclo de render do React,
- * para manter 60/120fps. Só avisa o Zustand quando um traço termina.
- */
+import { useRef } from "react";
+import type { PointerEvent as ReactPointerEvent } from "react";
+import type { CanvasPoint } from "./types";
+
+export function useCanvasEngine(isPenActive: boolean) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const isDrawing = useRef(false);
+  const lastPoint = useRef<CanvasPoint | null>(null);
+  const contextRef = useRef<CanvasRenderingContext2D | null>(null);
+
+  const getCanvasPoint = (
+    event: ReactPointerEvent<HTMLCanvasElement>,
+  ): CanvasPoint => {
+    const canvas = event.currentTarget;
+    const rect = canvas.getBoundingClientRect();
+
+    return {
+      x: ((event.clientX - rect.left) / rect.width) * canvas.width,
+      y: ((event.clientY - rect.top) / rect.height) * canvas.height,
+    };
+  };
+
+  const handlePointerDown = (
+    event: ReactPointerEvent<HTMLCanvasElement>,
+  ) => {
+    if (!isPenActive) return;
+
+    const canvas = event.currentTarget;
+    const context = canvas.getContext("2d");
+    if (!context) {
+      throw new Error("Não foi possível obter o contexto 2D do canvas.");
+    }
+
+    event.preventDefault();
+    canvas.setPointerCapture(event.pointerId);
+
+    contextRef.current = context;
+    context.strokeStyle = "#000000";
+    context.fillStyle = "#000000";
+    context.lineWidth = 4;
+    context.lineCap = "round";
+    context.lineJoin = "round";
+
+    const point = getCanvasPoint(event);
+    context.beginPath();
+    context.arc(point.x, point.y, context.lineWidth / 2, 0, Math.PI * 2);
+    context.fill();
+
+    lastPoint.current = point;
+    isDrawing.current = true;
+  };
+
+  const handlePointerMove = (
+    event: ReactPointerEvent<HTMLCanvasElement>,
+  ) => {
+    const context = contextRef.current;
+    const previousPoint = lastPoint.current;
+    if (!isDrawing.current || !context || !previousPoint) return;
+
+    const point = getCanvasPoint(event);
+    context.beginPath();
+    context.moveTo(previousPoint.x, previousPoint.y);
+    context.lineTo(point.x, point.y);
+    context.stroke();
+    lastPoint.current = point;
+  };
+
+  const finishDrawing = (
+    event: ReactPointerEvent<HTMLCanvasElement>,
+  ) => {
+    const canvas = event.currentTarget;
+    if (canvas.hasPointerCapture(event.pointerId)) {
+      canvas.releasePointerCapture(event.pointerId);
+    }
+
+    isDrawing.current = false;
+    lastPoint.current = null;
+    contextRef.current = null;
+  };
+
+  return {
+    canvasRef,
+    handlePointerDown,
+    handlePointerMove,
+    handlePointerUp: finishDrawing,
+    handlePointerCancel: finishDrawing,
+  };
+}
