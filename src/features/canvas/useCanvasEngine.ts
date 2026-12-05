@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { PointerEvent as ReactPointerEvent } from "react";
 import { useBrushStore } from "../../stores/useBrushStore";
-import type { CanvasPoint, CanvasTool } from "./types";
+import type { CanvasPoint } from "./types";
 
 const HISTORY_LIMIT = 30;
 const CANVAS_WIDTH = 1280;
 const CANVAS_HEIGHT = 720;
 
-export function useCanvasEngine(tool: CanvasTool | null) {
+export function useCanvasEngine() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const isDrawing = useRef(false);
   const lastPoint = useRef<CanvasPoint | null>(null);
@@ -115,8 +115,6 @@ export function useCanvasEngine(tool: CanvasTool | null) {
   const handlePointerDown = (
     event: ReactPointerEvent<HTMLCanvasElement>,
   ) => {
-    if (!tool) return;
-
     const canvas = event.currentTarget;
     const context = canvas.getContext("2d");
     if (!context) {
@@ -139,12 +137,13 @@ export function useCanvasEngine(tool: CanvasTool | null) {
     }
 
     contextRef.current = context;
-    const color = useBrushStore.getState().color;
+    const { activeTool, color, brushSize, eraserSize } =
+      useBrushStore.getState();
     context.globalCompositeOperation =
-      tool === "eraser" ? "destination-out" : "source-over";
+      activeTool === "eraser" ? "destination-out" : "source-over";
     context.strokeStyle = color;
     context.fillStyle = color;
-    context.lineWidth = tool === "eraser" ? 28 : 4;
+    context.lineWidth = activeTool === "eraser" ? eraserSize : brushSize;
     context.lineCap = "round";
     context.lineJoin = "round";
 
