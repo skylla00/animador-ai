@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { PointerEvent as ReactPointerEvent } from "react";
+import { useBrushStore } from "../../stores/useBrushStore";
 import type { CanvasPoint, CanvasTool } from "./types";
 
 const HISTORY_LIMIT = 30;
@@ -138,10 +139,11 @@ export function useCanvasEngine(tool: CanvasTool | null) {
     }
 
     contextRef.current = context;
+    const color = useBrushStore.getState().color;
     context.globalCompositeOperation =
       tool === "eraser" ? "destination-out" : "source-over";
-    context.strokeStyle = "#000000";
-    context.fillStyle = "#000000";
+    context.strokeStyle = color;
+    context.fillStyle = color;
     context.lineWidth = tool === "eraser" ? 28 : 4;
     context.lineCap = "round";
     context.lineJoin = "round";
