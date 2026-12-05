@@ -1,4 +1,5 @@
 import { useState } from "react";
+import ColorPickerButton from "./components/ui/ColorPickerButton";
 import DrawingCanvas from "./features/canvas/DrawingCanvas";
 import { useCanvasEngine } from "./features/canvas/useCanvasEngine";
 import type { CanvasTool } from "./features/canvas/types";
@@ -108,6 +109,7 @@ export default function App() {
               <path d="m10 7 7 7M7.5 19H20" />
             </svg>
           </button>
+          <ColorPickerButton />
         </div>
 
         <div
