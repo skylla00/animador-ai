@@ -10,6 +10,7 @@ import {
   drawBrushDot,
   drawBrushSegment,
   drawFillPolygon,
+  floodFill,
 } from "./brushes";
 import type { BrushPreset } from "./brushes";
 import type { CanvasPoint } from "./types";
@@ -273,6 +274,21 @@ export function useCanvasEngine() {
 
     event.preventDefault();
     const snapshot = context.getImageData(0, 0, canvas.width, canvas.height);
+    if (activeTool === "fill") {
+      const { color, fillTolerance } = useBrushStore.getState();
+      const point = getCanvasPoint(event);
+      if (floodFill(context, point.x, point.y, color, fillTolerance)) {
+        redoStack.current = [];
+        undoStack.current.push(snapshot);
+        if (undoStack.current.length > HISTORY_LIMIT) {
+          undoStack.current.shift();
+        }
+      }
+      setCanUndo(undoStack.current.length > 0);
+      setCanRedo(redoStack.current.length > 0);
+      return;
+    }
+
     canvas.setPointerCapture(event.pointerId);
     strokeSnapshotRef.current = snapshot;
     contextRef.current = context;
