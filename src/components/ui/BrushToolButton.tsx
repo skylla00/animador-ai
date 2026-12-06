@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import HoverPopover from "./HoverPopover";
 import { useBrushStore } from "../../stores/useBrushStore";
 import type { BrushTool } from "../../stores/useBrushStore";
+import { BRUSH_PRESETS } from "../../features/canvas/brushes";
 
 interface BrushToolButtonProps {
   tool: BrushTool;
@@ -16,6 +17,8 @@ export default function BrushToolButton({
 }: BrushToolButtonProps) {
   const isActive = useBrushStore((state) => state.activeTool === tool);
   const setActiveTool = useBrushStore((state) => state.setActiveTool);
+  const activeBrushId = useBrushStore((state) => state.activeBrushId);
+  const setActiveBrush = useBrushStore((state) => state.setActiveBrush);
   const size = useBrushStore((state) =>
     tool === "brush" ? state.brushSize : state.eraserSize,
   );
@@ -72,6 +75,43 @@ export default function BrushToolButton({
         />
         <output style={{ textAlign: "right" }}>{size}</output>
       </label>
+      {tool === "brush" && (
+        <div
+          aria-label="Pincéis"
+          style={{
+            display: "grid",
+            gap: 4,
+            marginTop: 10,
+          }}
+        >
+          {BRUSH_PRESETS.map((preset) => {
+            const isBrushActive = activeBrushId === preset.id;
+            return (
+              <button
+                key={preset.id}
+                type="button"
+                aria-pressed={isBrushActive}
+                onClick={() => {
+                  setActiveBrush(preset.id);
+                  setActiveTool("brush");
+                }}
+                style={{
+                  padding: "6px 8px",
+                  border: "1px solid",
+                  borderColor: isBrushActive ? "#7c9cff" : "#d1d1d1",
+                  borderRadius: 4,
+                  background: isBrushActive ? "#e8edff" : "#ffffff",
+                  color: "#222222",
+                  textAlign: "left",
+                  cursor: "pointer",
+                }}
+              >
+                {preset.name}
+              </button>
+            );
+          })}
+        </div>
+      )}
     </HoverPopover>
   );
 }
