@@ -1,5 +1,14 @@
-/**
- * useProjectStore.ts — ESTADO DO PROJETO
- * Guarda os frames, o frame atual, o estado da timeline, o FPS e qual frame é a
- * referência ativa da IA. Recebe atualizações do canvas apenas quando um traço termina.
- */
+import { create } from "zustand";
+
+interface ProjectState {
+  canvasWidth: number;
+  canvasHeight: number;
+  setCanvasSize: (width: number, height: number) => void;
+}
+
+export const useProjectStore = create<ProjectState>((set) => ({
+  canvasWidth: 1920,
+  canvasHeight: 1080,
+  setCanvasSize: (canvasWidth, canvasHeight) =>
+    set({ canvasWidth, canvasHeight }),
+}));
