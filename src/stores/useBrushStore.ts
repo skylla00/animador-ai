@@ -1,6 +1,6 @@
 import { create } from "zustand";
 
-export type BrushTool = "brush" | "eraser";
+export type BrushTool = "brush" | "eraser" | "hand";
 
 interface BrushState {
   activeTool: BrushTool;
