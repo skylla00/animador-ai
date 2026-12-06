@@ -4,15 +4,16 @@ import type {
   WheelEvent as ReactWheelEvent,
 } from "react";
 import { useBrushStore } from "../../stores/useBrushStore";
+import { useProjectStore } from "../../stores/useProjectStore";
 import type { CanvasPoint } from "./types";
 
 const HISTORY_LIMIT = 30;
-const CANVAS_WIDTH = 1280;
-const CANVAS_HEIGHT = 720;
 const MIN_ZOOM = 0.2;
 const MAX_ZOOM = 8;
 
 export function useCanvasEngine() {
+  const canvasWidth = useProjectStore((state) => state.canvasWidth);
+  const canvasHeight = useProjectStore((state) => state.canvasHeight);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const wrapperRef = useRef<HTMLDivElement>(null);
   const isDrawing = useRef(false);
@@ -39,13 +40,10 @@ export function useCanvasEngine() {
   ): CanvasPoint => {
     const canvas = event.currentTarget;
     const rect = canvas.getBoundingClientRect();
-    const zoom = zoomRef.current;
-    const width = rect.width / zoom;
-    const height = rect.height / zoom;
 
     return {
-      x: ((event.clientX - rect.left) / zoom / width) * CANVAS_WIDTH,
-      y: ((event.clientY - rect.top) / zoom / height) * CANVAS_HEIGHT,
+      x: ((event.clientX - rect.left) / rect.width) * canvas.width,
+      y: ((event.clientY - rect.top) / rect.height) * canvas.height,
     };
   };
 
@@ -115,14 +113,9 @@ export function useCanvasEngine() {
   const undo = useCallback(() => {
     if (undoStack.current.length === 0) return;
 
-    const { context } = getCanvasContext();
+    const { canvas, context } = getCanvasContext();
     const previousImage = undoStack.current[undoStack.current.length - 1];
-    const currentImage = context.getImageData(
-      0,
-      0,
-      CANVAS_WIDTH,
-      CANVAS_HEIGHT,
-    );
+    const currentImage = context.getImageData(0, 0, canvas.width, canvas.height);
 
     context.putImageData(previousImage, 0, 0);
     undoStack.current.pop();
@@ -134,14 +127,9 @@ export function useCanvasEngine() {
   const redo = useCallback(() => {
     if (redoStack.current.length === 0) return;
 
-    const { context } = getCanvasContext();
+    const { canvas, context } = getCanvasContext();
     const nextImage = redoStack.current[redoStack.current.length - 1];
-    const currentImage = context.getImageData(
-      0,
-      0,
-      CANVAS_WIDTH,
-      CANVAS_HEIGHT,
-    );
+    const currentImage = context.getImageData(0, 0, canvas.width, canvas.height);
 
     context.putImageData(nextImage, 0, 0);
     redoStack.current.pop();
@@ -226,6 +214,13 @@ export function useCanvasEngine() {
     };
   }, [redo, resetView, undo]);
 
+  useEffect(() => {
+    undoStack.current = [];
+    redoStack.current = [];
+    setCanUndo(false);
+    setCanRedo(false);
+  }, [canvasWidth, canvasHeight]);
+
   const handlePointerDown = (
     event: ReactPointerEvent<HTMLCanvasElement>,
   ) => {
@@ -255,12 +250,7 @@ export function useCanvasEngine() {
     }
 
     event.preventDefault();
-    const snapshot = context.getImageData(
-      0,
-      0,
-      CANVAS_WIDTH,
-      CANVAS_HEIGHT,
-    );
+    const snapshot = context.getImageData(0, 0, canvas.width, canvas.height);
     canvas.setPointerCapture(event.pointerId);
 
     redoStack.current = [];
