@@ -80,6 +80,169 @@ export interface BrushStrokePoint extends CanvasPoint {
   pressure: number;
 }
 
+export function floodFill(
+  context: CanvasRenderingContext2D,
+  startX: number,
+  startY: number,
+  fillColorHex: string,
+  tolerance: number,
+): boolean {
+  const imageData = context.getImageData(
+    0,
+    0,
+    context.canvas.width,
+    context.canvas.height,
+  );
+  const { data, width, height } = imageData;
+  const x = Math.floor(startX);
+  const y = Math.floor(startY);
+  if (x < 0 || y < 0 || x >= width || y >= height) return false;
+
+  const fillColor = parseHexColor(fillColorHex);
+  const startIndex = (y * width + x) * 4;
+  const targetRed = data[startIndex];
+  const targetGreen = data[startIndex + 1];
+  const targetBlue = data[startIndex + 2];
+  const targetAlpha = data[startIndex + 3];
+  if (
+    targetRed === fillColor[0] &&
+    targetGreen === fillColor[1] &&
+    targetBlue === fillColor[2] &&
+    targetAlpha === 255
+  ) {
+    return false;
+  }
+
+  const threshold = Math.max(0, Math.min(255, tolerance));
+  const thresholdSquared = threshold * threshold;
+  const visited = new Uint8Array(width * height);
+  const matches = (pixelX: number, pixelY: number) => {
+    const index = (pixelY * width + pixelX) * 4;
+    if (
+      data[index] === fillColor[0] &&
+      data[index + 1] === fillColor[1] &&
+      data[index + 2] === fillColor[2] &&
+      data[index + 3] === 255
+    ) {
+      return false;
+    }
+    const redDifference = data[index] - targetRed;
+    const greenDifference = data[index + 1] - targetGreen;
+    const blueDifference = data[index + 2] - targetBlue;
+    const alphaDifference = data[index + 3] - targetAlpha;
+    return (
+      redDifference * redDifference +
+        greenDifference * greenDifference +
+        blueDifference * blueDifference +
+        alphaDifference * alphaDifference <=
+      thresholdSquared
+    );
+  };
+
+  const stack = [y * width + x];
+  let changed = false;
+  while (stack.length > 0) {
+    const pixel = stack.pop()!;
+    const row = Math.floor(pixel / width);
+    const column = pixel - row * width;
+    if (!matches(column, row)) continue;
+
+    let left = column;
+    while (left > 0 && matches(left - 1, row)) left -= 1;
+    let right = column;
+    while (right < width - 1 && matches(right + 1, row)) right += 1;
+
+    for (let fillX = left; fillX <= right; fillX += 1) {
+      const pixelIndex = row * width + fillX;
+      const index = pixelIndex * 4;
+      visited[pixelIndex] = 1;
+      data[index] = fillColor[0];
+      data[index + 1] = fillColor[1];
+      data[index + 2] = fillColor[2];
+      data[index + 3] = 255;
+    }
+    changed = true;
+
+    for (const neighborY of [row - 1, row + 1]) {
+      if (neighborY < 0 || neighborY >= height) continue;
+      let neighborX = left;
+      while (neighborX <= right) {
+        if (matches(neighborX, neighborY)) {
+          stack.push(neighborY * width + neighborX);
+          while (neighborX <= right && matches(neighborX, neighborY)) {
+            neighborX += 1;
+          }
+        } else {
+          neighborX += 1;
+        }
+      }
+    }
+  }
+
+  if (changed) {
+    const fillNeighbor = (pixelIndex: number) => {
+      if (visited[pixelIndex]) return;
+
+      const index = pixelIndex * 4;
+      if (
+        data[index] === fillColor[0] &&
+        data[index + 1] === fillColor[1] &&
+        data[index + 2] === fillColor[2] &&
+        data[index + 3] === 255
+      ) {
+        return;
+      }
+
+      const isOpaque = data[index + 3] >= 240;
+      const luminance =
+        data[index] * 0.2126 +
+        data[index + 1] * 0.7152 +
+        data[index + 2] * 0.0722;
+      if (isOpaque && luminance <= 64) return;
+
+      data[index] = fillColor[0];
+      data[index + 1] = fillColor[1];
+      data[index + 2] = fillColor[2];
+      data[index + 3] = 255;
+    };
+
+    for (let pixelIndex = 0; pixelIndex < visited.length; pixelIndex += 1) {
+      if (!visited[pixelIndex]) continue;
+
+      const column = pixelIndex % width;
+      if (column > 0) fillNeighbor(pixelIndex - 1);
+      if (column < width - 1) fillNeighbor(pixelIndex + 1);
+      if (pixelIndex >= width) fillNeighbor(pixelIndex - width);
+      if (pixelIndex < width * (height - 1)) {
+        fillNeighbor(pixelIndex + width);
+      }
+    }
+
+    context.putImageData(imageData, 0, 0);
+  }
+  return changed;
+}
+
+function parseHexColor(color: string): [number, number, number] {
+  const hex = color.startsWith("#") ? color.slice(1) : color;
+  const normalized =
+    hex.length === 3
+      ? hex
+          .split("")
+          .map((channel) => `${channel}${channel}`)
+          .join("")
+      : hex;
+  if (!/^[\da-f]{6}$/i.test(normalized)) {
+    throw new Error(`Cor hexadecimal inválida: ${color}`);
+  }
+
+  return [
+    Number.parseInt(normalized.slice(0, 2), 16),
+    Number.parseInt(normalized.slice(2, 4), 16),
+    Number.parseInt(normalized.slice(4, 6), 16),
+  ];
+}
+
 export function drawFillPolygon(
   context: CanvasRenderingContext2D,
   points: readonly CanvasPoint[],
