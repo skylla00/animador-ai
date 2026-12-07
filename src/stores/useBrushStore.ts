@@ -2,17 +2,21 @@ import { create } from "zustand";
 import { BRUSH_PRESETS } from "../features/canvas/brushes";
 import type { BrushId } from "../features/canvas/brushes";
 
-export type BrushTool = "brush" | "eraser" | "hand" | "fill";
+export type ToolType = "brush" | "eraser" | "hand" | "fill" | "select";
+export type BrushTool = ToolType;
+export type SelectionMode = "rect" | "lasso" | "wand";
 
 interface BrushState {
-  activeTool: BrushTool;
+  activeTool: ToolType;
+  selectionMode: SelectionMode;
   activeBrushId: BrushId;
   color: string;
   fillTolerance: number;
   brushSize: number;
   brushSizes: Record<BrushId, number>;
   eraserSize: number;
-  setActiveTool: (activeTool: BrushTool) => void;
+  setActiveTool: (activeTool: ToolType) => void;
+  setSelectionMode: (mode: SelectionMode) => void;
   setActiveBrush: (id: BrushId) => void;
   setColor: (color: string) => void;
   setFillTolerance: (val: number) => void;
@@ -26,6 +30,7 @@ const initialBrushSizes = Object.fromEntries(
 
 export const useBrushStore = create<BrushState>((set) => ({
   activeTool: "brush",
+  selectionMode: "rect",
   activeBrushId: "lineart",
   color: "#000000",
   fillTolerance: 32,
@@ -33,6 +38,7 @@ export const useBrushStore = create<BrushState>((set) => ({
   brushSizes: initialBrushSizes,
   eraserSize: 28,
   setActiveTool: (activeTool) => set({ activeTool }),
+  setSelectionMode: (selectionMode) => set({ selectionMode }),
   setActiveBrush: (id) =>
     set((state) => ({
       activeBrushId: id,
