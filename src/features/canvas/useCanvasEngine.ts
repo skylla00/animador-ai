@@ -88,7 +88,7 @@ export function useCanvasEngine() {
     const wrapper = wrapperRef.current;
     if (wrapper) {
       const { x, y } = panRef.current;
-      wrapper.style.transform = `translate3d(${x}px, ${y}px, 0) scale(${zoomRef.current})`;
+      wrapper.style.transform = `translate(${x}px, ${y}px) scale(${zoomRef.current})`;
     }
   };
 
@@ -210,6 +210,25 @@ export function useCanvasEngine() {
     setCanUndo(undoStack.current.length > 0);
     setCanRedo(redoStack.current.length > 0);
   }, []);
+
+  const clearActiveLayer = useCallback(() => {
+    const { activeLayerId, layers } = useProjectStore.getState();
+    if (!activeLayerId || !layers.some(({ id }) => id === activeLayerId)) return;
+
+    const layer = getLayerContext(activeLayerId);
+    if (!layer) return;
+
+    const snapshot = layer.context.getImageData(
+      0,
+      0,
+      canvasWidth,
+      canvasHeight,
+    );
+    pushUndoSnapshot(activeLayerId, snapshot);
+    layer.context.clearRect(0, 0, canvasWidth, canvasHeight);
+    setCanUndo(undoStack.current.length > 0);
+    setCanRedo(redoStack.current.length > 0);
+  }, [canvasHeight, canvasWidth]);
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -585,5 +604,6 @@ export function useCanvasEngine() {
     canRedo,
     undo,
     redo,
+    clearActiveLayer,
   };
 }
