@@ -9,7 +9,6 @@ interface DrawingCanvasProps {
 export default function DrawingCanvas({ engine }: DrawingCanvasProps) {
   const {
     wrapperRef,
-    strokeCanvasRef,
     registerLayerCanvas,
     handlePointerDown,
     handlePointerMove,
@@ -21,7 +20,6 @@ export default function DrawingCanvas({ engine }: DrawingCanvasProps) {
   const canvasWidth = useProjectStore((state) => state.canvasWidth);
   const canvasHeight = useProjectStore((state) => state.canvasHeight);
   const layers = useProjectStore((state) => state.layers);
-  const activeLayerId = useProjectStore((state) => state.activeLayerId);
 
   return (
     <section
@@ -74,22 +72,6 @@ export default function DrawingCanvas({ engine }: DrawingCanvasProps) {
                 pointerEvents: "none",
               }}
             />
-            {layer.id === activeLayerId && (
-              <canvas
-                ref={strokeCanvasRef}
-                width={canvasWidth}
-                height={canvasHeight}
-                aria-hidden="true"
-                style={{
-                  position: "absolute",
-                  inset: 0,
-                  display: "none",
-                  width: "100%",
-                  height: "100%",
-                  pointerEvents: "none",
-                }}
-              />
-            )}
           </div>
         ))}
       </div>
