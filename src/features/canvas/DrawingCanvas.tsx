@@ -43,6 +43,7 @@ export default function DrawingCanvas({ engine }: DrawingCanvasProps) {
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerCancel}
         onWheel={handleWheel}
+        onContextMenu={(event) => event.preventDefault()}
         style={{
           position: "relative",
           width: `min(100%, calc((100dvh - 120px) * ${canvasWidth} / ${canvasHeight}))`,

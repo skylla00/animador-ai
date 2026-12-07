@@ -12,6 +12,7 @@ import {
   drawBrushSegment,
   drawFillPolygon,
   floodFill,
+  getPressureResponse,
 } from "./brushes";
 import type { BrushPreset } from "./brushes";
 import type { CanvasPoint } from "./types";
@@ -41,6 +42,9 @@ const getPressure = (event: ReactPointerEvent<HTMLDivElement>) => {
   if (event.pointerType === "mouse") return 1;
   return event.pressure > 0 ? event.pressure : 0.5;
 };
+
+const getEraserWidth = (size: number, pressure: number) =>
+  size * (0.8 + 0.2 * getPressureResponse(pressure));
 
 const getStrokeBounds = (
   points: readonly CanvasPoint[],
@@ -244,6 +248,9 @@ export function useDrawingTool({
       ...getCanvasPoint(event),
       pressure: getPressure(event),
     };
+    if (activeTool === "eraser" && event.pointerType === "pen") {
+      layer.context.lineWidth = getEraserWidth(eraserSize, point.pressure);
+    }
     if (activeTool === "brush") {
       const selectedPreset = BRUSH_PRESETS.find(
         ({ id }) => id === activeBrushId,
@@ -379,6 +386,15 @@ export function useDrawingTool({
         );
       }
     } else {
+      if (
+        event.pointerType === "pen" &&
+        context.globalCompositeOperation === "destination-out"
+      ) {
+        context.lineWidth = getEraserWidth(
+          useBrushStore.getState().eraserSize,
+          point.pressure,
+        );
+      }
       context.beginPath();
       context.moveTo(previousPoint.x, previousPoint.y);
       context.lineTo(point.x, point.y);

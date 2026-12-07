@@ -263,8 +263,11 @@ export function drawFillPolygon(
   context.restore();
 }
 
+export const getPressureResponse = (pressure: number) =>
+  Math.pow(Math.max(0, Math.min(1, pressure)), 1.35);
+
 const pressureSize = (size: number, pressure: number) =>
-  size * Math.max(0.05, Math.min(1, pressure));
+  size * Math.max(0.15, getPressureResponse(pressure));
 
 export function drawBrushDot(
   context: CanvasRenderingContext2D,
@@ -350,7 +353,7 @@ function drawSoftStamp(
   gradient.addColorStop(1, "rgba(0, 0, 0, 0)");
 
   context.save();
-  context.globalAlpha = 1;
+  context.globalAlpha = getPressureResponse(point.pressure);
   context.fillStyle = gradient;
   context.beginPath();
   context.arc(point.x, point.y, radius, 0, Math.PI * 2);
