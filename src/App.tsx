@@ -31,6 +31,7 @@ export default function App() {
   });
 
   const canvasEngine = useCanvasEngine();
+  const { clearActiveLayer } = canvasEngine;
 
   return (
     <main
@@ -122,6 +123,20 @@ export default function App() {
             <svg viewBox="0 0 24 24" aria-hidden="true" style={iconStyle}>
               <path d="m15 14 5-5-5-5" />
               <path d="M20 9h-9a6 6 0 0 0 0 12h2" />
+            </svg>
+          </button>
+          <button
+            type="button"
+            className="rounded-lg border p-2"
+            style={utilityButtonStyle(true)}
+            aria-label="Limpar Camada"
+            title="Limpar Camada"
+            onClick={clearActiveLayer}
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true" style={iconStyle}>
+              <path d="M4 7h16" />
+              <path d="m6 7 1 13h10l1-13" />
+              <path d="M9 7V4h6v3M10 11v5M14 11v5" />
             </svg>
           </button>
         </div>
