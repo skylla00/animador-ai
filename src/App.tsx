@@ -124,7 +124,7 @@ export default function App() {
             onFlipVertical={canvasEngine.flipSelectionVertical}
           />
           <ColorPickerButton />
-          <LayerPanel />
+          <LayerPanel mergeLayerDown={canvasEngine.mergeLayerDown} />
         </div>
 
         <div

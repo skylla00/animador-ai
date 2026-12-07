@@ -67,6 +67,7 @@ export default function DrawingCanvas({ engine }: DrawingCanvasProps) {
                 position: "absolute",
                 inset: 0,
                 display: layer.visible ? "block" : "none",
+                opacity: layer.opacity,
                 width: "100%",
                 height: "100%",
                 pointerEvents: "none",

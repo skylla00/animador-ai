@@ -11,7 +11,11 @@ const buttonStyle = {
   cursor: "pointer",
 };
 
-export default function LayerPanel() {
+type LayerPanelProps = {
+  mergeLayerDown: (layerId?: string) => void;
+};
+
+export default function LayerPanel({ mergeLayerDown }: LayerPanelProps) {
   const layers = useProjectStore((state) => state.layers);
   const activeLayerId = useProjectStore((state) => state.activeLayerId);
   const addLayer = useProjectStore((state) => state.addLayer);
@@ -21,6 +25,12 @@ export default function LayerPanel() {
     (state) => state.toggleLayerVisibility,
   );
   const moveLayer = useProjectStore((state) => state.moveLayer);
+  const setLayerOpacity = useProjectStore((state) => state.setLayerOpacity);
+  const toggleLayerAlphaLock = useProjectStore(
+    (state) => state.toggleLayerAlphaLock,
+  );
+  const activeLayer = layers.find(({ id }) => id === activeLayerId);
+  const activeLayerIndex = layers.findIndex(({ id }) => id === activeLayerId);
   const topToBottomLayers = [...layers].reverse();
 
   return (
@@ -189,6 +199,68 @@ export default function LayerPanel() {
             </li>
           ))}
         </ul>
+        {activeLayer && (
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 6,
+              paddingTop: 4,
+              borderTop: "1px solid #414247",
+            }}
+          >
+            <label
+              htmlFor="active-layer-opacity"
+              style={{ display: "flex", flex: 1, alignItems: "center", gap: 8 }}
+            >
+              <span style={{ whiteSpace: "nowrap" }}>Opacidade</span>
+              <input
+                id="active-layer-opacity"
+                type="range"
+                min={0}
+                max={100}
+                value={Math.round(activeLayer.opacity * 100)}
+                aria-label="Opacidade da camada ativa"
+                onChange={(event) =>
+                  setLayerOpacity(activeLayer.id, event.currentTarget.valueAsNumber / 100)
+                }
+                style={{ minWidth: 0, flex: 1 }}
+              />
+              <span style={{ width: 36, textAlign: "right" }}>
+                {Math.round(activeLayer.opacity * 100)}%
+              </span>
+            </label>
+            <button
+              type="button"
+              aria-label="Bloqueio de Alfa (Alpha Lock)"
+              aria-pressed={activeLayer.alphaLock}
+              title="Bloqueio de Alfa (Alpha Lock)"
+              onClick={() => toggleLayerAlphaLock(activeLayer.id)}
+              style={{
+                ...buttonStyle,
+                borderColor: activeLayer.alphaLock ? "#8b8dff" : "#414247",
+                background: activeLayer.alphaLock ? "#39445f" : "#292a2e",
+                color: activeLayer.alphaLock ? "#ffffff" : "#c8c9ce",
+              }}
+            >
+              ▧
+            </button>
+            <button
+              type="button"
+              aria-label="Mesclar para baixo"
+              title="Mesclar com camada abaixo"
+              disabled={activeLayerIndex <= 0}
+              onClick={() => mergeLayerDown(activeLayer.id)}
+              style={{
+                ...buttonStyle,
+                opacity: activeLayerIndex <= 0 ? 0.45 : 1,
+                cursor: activeLayerIndex <= 0 ? "not-allowed" : "pointer",
+              }}
+            >
+              ↓
+            </button>
+          </div>
+        )}
       </div>
     </HoverPopover>
   );

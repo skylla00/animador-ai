@@ -76,6 +76,7 @@ const renderStrokePreview = (
   strokeContext: CanvasRenderingContext2D,
   bounds: StrokeBounds | null,
   opacity: number,
+  compositeOperation: GlobalCompositeOperation,
 ) => {
   if (!bounds) return;
 
@@ -83,7 +84,7 @@ const renderStrokePreview = (
   layerContext.putImageData(snapshot, 0, 0, x, y, width, height);
   layerContext.save();
   layerContext.globalAlpha = opacity;
-  layerContext.globalCompositeOperation = "source-over";
+  layerContext.globalCompositeOperation = compositeOperation;
   layerContext.drawImage(
     strokeContext.canvas,
     x,
@@ -110,6 +111,7 @@ export function useDrawingTool({
   const brushStrokeRef = useRef<{
     preset: BrushPreset;
     color: string;
+    alphaLock: boolean;
   } | null>(null);
   const strokeBufferRef = useRef<HTMLCanvasElement | null>(null);
   const contextRef = useRef<CanvasRenderingContext2D | null>(null);
@@ -132,6 +134,8 @@ export function useDrawingTool({
   ) => {
     const { color, fillTolerance } = useBrushStore.getState();
     const { layers } = useProjectStore.getState();
+    const alphaLock =
+      layers.find(({ id }) => id === activeLayerId)?.alphaLock === true;
     const collisionCanvas = layer.canvas.ownerDocument.createElement("canvas");
     collisionCanvas.width = layer.canvas.width;
     collisionCanvas.height = layer.canvas.height;
@@ -178,7 +182,11 @@ export function useDrawingTool({
         activeImage.data[index] = compositeAfter.data[index];
         activeImage.data[index + 1] = compositeAfter.data[index + 1];
         activeImage.data[index + 2] = compositeAfter.data[index + 2];
-        activeImage.data[index + 3] = compositeAfter.data[index + 3];
+        if (alphaLock) {
+          if (activeImage.data[index + 3] === 0) continue;
+        } else {
+          activeImage.data[index + 3] = compositeAfter.data[index + 3];
+        }
       }
       layer.context.putImageData(activeImage, 0, 0);
       historyActions().pushUndoSnapshot(activeLayerId, snapshot);
@@ -188,7 +196,10 @@ export function useDrawingTool({
 
   const handleDrawDown = (event: ReactPointerEvent<HTMLDivElement>) => {
     const { activeTool } = useBrushStore.getState();
-    const { activeLayerId } = useProjectStore.getState();
+    const { activeLayerId, layers } = useProjectStore.getState();
+    const alphaLock =
+      activeTool === "brush" &&
+      layers.find(({ id }) => id === activeLayerId)?.alphaLock === true;
     const layer = getLayerContext(activeLayerId);
     if (!layer) {
       throw new Error(`O canvas da camada ativa "${activeLayerId}" não está disponível.`);
@@ -218,7 +229,11 @@ export function useDrawingTool({
     const { color, brushSize, eraserSize, activeBrushId } =
       useBrushStore.getState();
     layer.context.globalCompositeOperation =
-      activeTool === "eraser" ? "destination-out" : "source-over";
+      activeTool === "eraser"
+        ? "destination-out"
+        : alphaLock
+          ? "source-atop"
+          : "source-over";
     layer.context.strokeStyle = color;
     layer.context.fillStyle = color;
     layer.context.lineWidth = activeTool === "eraser" ? eraserSize : brushSize;
@@ -237,7 +252,7 @@ export function useDrawingTool({
         throw new Error(`Pincel desconhecido: ${activeBrushId}`);
       }
       const preset = { ...selectedPreset, size: brushSize };
-      brushStrokeRef.current = { preset, color };
+      brushStrokeRef.current = { preset, color, alphaLock };
       fillPointsRef.current =
         preset.id === "fill" ? [{ x: point.x, y: point.y }] : [];
       let strokeBuffer = strokeBufferRef.current;
@@ -275,6 +290,7 @@ export function useDrawingTool({
         strokeContext,
         bounds,
         preset.opacity,
+        alphaLock ? "source-atop" : "source-over",
       );
     } else {
       brushStrokeRef.current = null;
@@ -337,6 +353,7 @@ export function useDrawingTool({
           strokeContext,
           bounds,
           brushStroke.preset.opacity,
+          brushStroke.alphaLock ? "source-atop" : "source-over",
         );
       } else {
         drawBrushSegment(
@@ -358,6 +375,7 @@ export function useDrawingTool({
           strokeContext,
           bounds,
           brushStroke.preset.opacity,
+          brushStroke.alphaLock ? "source-atop" : "source-over",
         );
       }
     } else {
