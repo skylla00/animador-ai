@@ -20,12 +20,14 @@ const MIN_ZOOM = 0.2;
 const MAX_ZOOM = 8;
 
 type DrawingPoint = CanvasPoint & { pressure: number };
+type LayerSnapshot = { layerId: string; imageData: ImageData };
 
 export function useCanvasEngine() {
   const canvasWidth = useProjectStore((state) => state.canvasWidth);
   const canvasHeight = useProjectStore((state) => state.canvasHeight);
-  const canvasRef = useRef<HTMLCanvasElement>(null);
   const wrapperRef = useRef<HTMLDivElement>(null);
+  const layerCanvases = useRef(new Map<string, HTMLCanvasElement>());
+  const strokeCanvasRef = useRef<HTMLCanvasElement>(null);
   const isDrawing = useRef(false);
   const isPanning = useRef(false);
   const spacePressed = useRef(false);
@@ -44,28 +46,40 @@ export function useCanvasEngine() {
     color: string;
   } | null>(null);
   const contextRef = useRef<CanvasRenderingContext2D | null>(null);
-  const strokeCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const strokeContextRef = useRef<CanvasRenderingContext2D | null>(null);
+  const strokeTargetCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const strokeSnapshotRef = useRef<ImageData | null>(null);
-  const undoStack = useRef<ImageData[]>([]);
-  const redoStack = useRef<ImageData[]>([]);
+  const strokeLayerIdRef = useRef<string | null>(null);
+  const undoStack = useRef<LayerSnapshot[]>([]);
+  const redoStack = useRef<LayerSnapshot[]>([]);
   const [canUndo, setCanUndo] = useState(false);
   const [canRedo, setCanRedo] = useState(false);
   const [zoomPercent, setZoomPercent] = useState(100);
 
+  const registerLayerCanvas = useCallback(
+    (layerId: string, canvas: HTMLCanvasElement | null) => {
+      if (canvas) {
+        layerCanvases.current.set(layerId, canvas);
+      } else {
+        layerCanvases.current.delete(layerId);
+      }
+    },
+    [],
+  );
+
   const getCanvasPoint = (
-    event: ReactPointerEvent<HTMLCanvasElement>,
+    event: ReactPointerEvent<HTMLDivElement>,
   ): CanvasPoint => {
-    const canvas = event.currentTarget;
-    const rect = canvas.getBoundingClientRect();
+    const wrapper = event.currentTarget;
+    const rect = wrapper.getBoundingClientRect();
 
     return {
-      x: ((event.clientX - rect.left) / rect.width) * canvas.width,
-      y: ((event.clientY - rect.top) / rect.height) * canvas.height,
+      x: ((event.clientX - rect.left) / rect.width) * canvasWidth,
+      y: ((event.clientY - rect.top) / rect.height) * canvasHeight,
     };
   };
 
-  const getPressure = (event: ReactPointerEvent<HTMLCanvasElement>) => {
+  const getPressure = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (event.pointerType === "mouse") return 1;
     return event.pressure > 0 ? event.pressure : 0.5;
   };
@@ -96,7 +110,7 @@ export function useCanvasEngine() {
     applyViewTransform();
   }, []);
 
-  const handleWheel = (event: ReactWheelEvent<HTMLCanvasElement>) => {
+  const handleWheel = (event: ReactWheelEvent<HTMLDivElement>) => {
     event.preventDefault();
     const rect = event.currentTarget.getBoundingClientRect();
     const oldZoom = zoomRef.current;
@@ -119,11 +133,9 @@ export function useCanvasEngine() {
     applyViewTransform();
   };
 
-  const getCanvasContext = () => {
-    const canvas = canvasRef.current;
-    if (!canvas) {
-      throw new Error("O canvas ainda não está disponível.");
-    }
+  const getLayerContext = (layerId: string) => {
+    const canvas = layerCanvases.current.get(layerId);
+    if (!canvas) return null;
 
     const context = canvas.getContext("2d");
     if (!context) {
@@ -133,30 +145,68 @@ export function useCanvasEngine() {
     return { canvas, context };
   };
 
+  const pushUndoSnapshot = (layerId: string, imageData: ImageData) => {
+    redoStack.current = [];
+    undoStack.current.push({ layerId, imageData });
+    if (undoStack.current.length > HISTORY_LIMIT) {
+      undoStack.current.shift();
+    }
+  };
+
   const undo = useCallback(() => {
-    if (isDrawing.current || undoStack.current.length === 0) return;
+    if (isDrawing.current) return;
 
-    const { canvas, context } = getCanvasContext();
-    const previousImage = undoStack.current[undoStack.current.length - 1];
-    const currentImage = context.getImageData(0, 0, canvas.width, canvas.height);
+    while (undoStack.current.length > 0) {
+      const previous = undoStack.current.pop()!;
+      if (!useProjectStore.getState().layers.some(({ id }) => id === previous.layerId)) {
+        continue;
+      }
+      const layer = getLayerContext(previous.layerId);
+      if (!layer) continue;
 
-    context.putImageData(previousImage, 0, 0);
-    undoStack.current.pop();
-    redoStack.current.push(currentImage);
+      const currentImage = layer.context.getImageData(
+        0,
+        0,
+        layer.canvas.width,
+        layer.canvas.height,
+      );
+      layer.context.putImageData(previous.imageData, 0, 0);
+      redoStack.current.push({
+        layerId: previous.layerId,
+        imageData: currentImage,
+      });
+      break;
+    }
+
     setCanUndo(undoStack.current.length > 0);
     setCanRedo(redoStack.current.length > 0);
   }, []);
 
   const redo = useCallback(() => {
-    if (isDrawing.current || redoStack.current.length === 0) return;
+    if (isDrawing.current) return;
 
-    const { canvas, context } = getCanvasContext();
-    const nextImage = redoStack.current[redoStack.current.length - 1];
-    const currentImage = context.getImageData(0, 0, canvas.width, canvas.height);
+    while (redoStack.current.length > 0) {
+      const next = redoStack.current.pop()!;
+      if (!useProjectStore.getState().layers.some(({ id }) => id === next.layerId)) {
+        continue;
+      }
+      const layer = getLayerContext(next.layerId);
+      if (!layer) continue;
 
-    context.putImageData(nextImage, 0, 0);
-    redoStack.current.pop();
-    undoStack.current.push(currentImage);
+      const currentImage = layer.context.getImageData(
+        0,
+        0,
+        layer.canvas.width,
+        layer.canvas.height,
+      );
+      layer.context.putImageData(next.imageData, 0, 0);
+      undoStack.current.push({
+        layerId: next.layerId,
+        imageData: currentImage,
+      });
+      break;
+    }
+
     setCanUndo(undoStack.current.length > 0);
     setCanRedo(redoStack.current.length > 0);
   }, []);
@@ -244,17 +294,15 @@ export function useCanvasEngine() {
     setCanRedo(false);
   }, [canvasWidth, canvasHeight]);
 
-  const handlePointerDown = (
-    event: ReactPointerEvent<HTMLCanvasElement>,
-  ) => {
-    const canvas = event.currentTarget;
+  const handlePointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const wrapper = event.currentTarget;
     const { activeTool } = useBrushStore.getState();
     const shouldPan =
       event.button === 1 ||
       (event.button === 0 && (activeTool === "hand" || spacePressed.current));
     if (shouldPan) {
       event.preventDefault();
-      canvas.setPointerCapture(event.pointerId);
+      wrapper.setPointerCapture(event.pointerId);
       isPanning.current = true;
       panStart.current = {
         x: event.clientX,
@@ -267,40 +315,91 @@ export function useCanvasEngine() {
     }
     if (event.button !== 0) return;
 
-    const context = canvas.getContext("2d");
-    if (!context) {
-      throw new Error("Não foi possível obter o contexto 2D do canvas.");
+    const { activeLayerId, layers } = useProjectStore.getState();
+    const layer = getLayerContext(activeLayerId);
+    if (!layer) {
+      throw new Error(`O canvas da camada ativa "${activeLayerId}" não está disponível.`);
     }
 
     event.preventDefault();
-    const snapshot = context.getImageData(0, 0, canvas.width, canvas.height);
+    const snapshot = layer.context.getImageData(
+      0,
+      0,
+      layer.canvas.width,
+      layer.canvas.height,
+    );
     if (activeTool === "fill") {
       const { color, fillTolerance } = useBrushStore.getState();
       const point = getCanvasPoint(event);
-      if (floodFill(context, point.x, point.y, color, fillTolerance)) {
-        redoStack.current = [];
-        undoStack.current.push(snapshot);
-        if (undoStack.current.length > HISTORY_LIMIT) {
-          undoStack.current.shift();
+      const collisionCanvas = layer.canvas.ownerDocument.createElement("canvas");
+      collisionCanvas.width = layer.canvas.width;
+      collisionCanvas.height = layer.canvas.height;
+      const collisionContext = collisionCanvas.getContext("2d");
+      if (!collisionContext) {
+        throw new Error("Não foi possível obter o contexto 2D do mapa de colisão.");
+      }
+      collisionContext.fillStyle = "#ffffff";
+      collisionContext.fillRect(0, 0, collisionCanvas.width, collisionCanvas.height);
+      for (const visibleLayer of layers) {
+        if (!visibleLayer.visible) continue;
+        const visibleCanvas = layerCanvases.current.get(visibleLayer.id);
+        if (visibleCanvas) collisionContext.drawImage(visibleCanvas, 0, 0);
+      }
+
+      const compositeBefore = collisionContext.getImageData(
+        0,
+        0,
+        collisionCanvas.width,
+        collisionCanvas.height,
+      );
+      if (floodFill(collisionContext, point.x, point.y, color, fillTolerance)) {
+        const compositeAfter = collisionContext.getImageData(
+          0,
+          0,
+          collisionCanvas.width,
+          collisionCanvas.height,
+        );
+        const activeImage = layer.context.getImageData(
+          0,
+          0,
+          layer.canvas.width,
+          layer.canvas.height,
+        );
+        for (let index = 0; index < compositeAfter.data.length; index += 4) {
+          if (
+            compositeBefore.data[index] === compositeAfter.data[index] &&
+            compositeBefore.data[index + 1] === compositeAfter.data[index + 1] &&
+            compositeBefore.data[index + 2] === compositeAfter.data[index + 2] &&
+            compositeBefore.data[index + 3] === compositeAfter.data[index + 3]
+          ) {
+            continue;
+          }
+          activeImage.data[index] = compositeAfter.data[index];
+          activeImage.data[index + 1] = compositeAfter.data[index + 1];
+          activeImage.data[index + 2] = compositeAfter.data[index + 2];
+          activeImage.data[index + 3] = compositeAfter.data[index + 3];
         }
+        layer.context.putImageData(activeImage, 0, 0);
+        pushUndoSnapshot(activeLayerId, snapshot);
       }
       setCanUndo(undoStack.current.length > 0);
       setCanRedo(redoStack.current.length > 0);
       return;
     }
 
-    canvas.setPointerCapture(event.pointerId);
+    wrapper.setPointerCapture(event.pointerId);
     strokeSnapshotRef.current = snapshot;
-    contextRef.current = context;
+    strokeLayerIdRef.current = activeLayerId;
+    contextRef.current = layer.context;
     const { color, brushSize, eraserSize, activeBrushId } =
       useBrushStore.getState();
-    context.globalCompositeOperation =
+    layer.context.globalCompositeOperation =
       activeTool === "eraser" ? "destination-out" : "source-over";
-    context.strokeStyle = color;
-    context.fillStyle = color;
-    context.lineWidth = activeTool === "eraser" ? eraserSize : brushSize;
-    context.lineCap = "round";
-    context.lineJoin = "round";
+    layer.context.strokeStyle = color;
+    layer.context.fillStyle = color;
+    layer.context.lineWidth = activeTool === "eraser" ? eraserSize : brushSize;
+    layer.context.lineCap = "round";
+    layer.context.lineJoin = "round";
 
     const point: DrawingPoint = {
       ...getCanvasPoint(event),
@@ -317,49 +416,40 @@ export function useCanvasEngine() {
       brushStrokeRef.current = { preset, color };
       fillPointsRef.current =
         preset.id === "fill" ? [{ x: point.x, y: point.y }] : [];
-      let strokeCanvas = strokeCanvasRef.current;
+      const strokeCanvas = strokeCanvasRef.current;
       if (!strokeCanvas) {
-        strokeCanvas = canvas.ownerDocument.createElement("canvas");
-        strokeCanvasRef.current = strokeCanvas;
-      }
-      if (
-        strokeCanvas.width !== canvas.width ||
-        strokeCanvas.height !== canvas.height
-      ) {
-        strokeCanvas.width = canvas.width;
-        strokeCanvas.height = canvas.height;
+        throw new Error("O buffer do traço não está disponível.");
       }
       const strokeContext = strokeCanvas.getContext("2d");
       if (!strokeContext) {
         throw new Error("Não foi possível obter o contexto do traço temporário.");
       }
       strokeContextRef.current = strokeContext;
+      strokeTargetCanvasRef.current = strokeCanvas;
       strokeContext.clearRect(0, 0, strokeCanvas.width, strokeCanvas.height);
+      strokeCanvas.style.opacity = String(preset.opacity);
+      strokeCanvas.style.display = layers.find(({ id }) => id === activeLayerId)
+        ?.visible
+        ? "block"
+        : "none";
       if (preset.id === "fill") {
         drawFillPolygon(strokeContext, fillPointsRef.current, color);
       } else {
         drawBrushDot(strokeContext, point, color, preset);
       }
-      context.save();
-      context.globalAlpha = preset.opacity;
-      context.globalCompositeOperation = "source-over";
-      context.drawImage(strokeCanvas, 0, 0);
-      context.restore();
     } else {
       brushStrokeRef.current = null;
       strokeContextRef.current = null;
-      context.beginPath();
-      context.arc(point.x, point.y, context.lineWidth / 2, 0, Math.PI * 2);
-      context.fill();
+      layer.context.beginPath();
+      layer.context.arc(point.x, point.y, layer.context.lineWidth / 2, 0, Math.PI * 2);
+      layer.context.fill();
     }
 
     lastPoint.current = point;
     isDrawing.current = true;
   };
 
-  const handlePointerMove = (
-    event: ReactPointerEvent<HTMLCanvasElement>,
-  ) => {
+  const handlePointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (isPanning.current && panStart.current) {
       const start = panStart.current;
       panRef.current = {
@@ -392,10 +482,9 @@ export function useCanvasEngine() {
     }
 
     if (brushStroke) {
-      const strokeCanvas = strokeCanvasRef.current;
+      const strokeCanvas = strokeTargetCanvasRef.current;
       const strokeContext = strokeContextRef.current;
-      const snapshot = strokeSnapshotRef.current;
-      if (!strokeCanvas || !strokeContext || !snapshot) {
+      if (!strokeCanvas || !strokeContext) {
         throw new Error("O buffer do traço não está disponível.");
       }
       if (brushStroke.preset.id === "fill") {
@@ -411,12 +500,6 @@ export function useCanvasEngine() {
           brushStroke.preset,
         );
       }
-      context.putImageData(snapshot, 0, 0);
-      context.save();
-      context.globalAlpha = brushStroke.preset.opacity;
-      context.globalCompositeOperation = "source-over";
-      context.drawImage(strokeCanvas, 0, 0);
-      context.restore();
     } else {
       context.beginPath();
       context.moveTo(previousPoint.x, previousPoint.y);
@@ -426,12 +509,10 @@ export function useCanvasEngine() {
     lastPoint.current = point;
   };
 
-  const finishDrawing = (
-    event: ReactPointerEvent<HTMLCanvasElement>,
-  ) => {
-    const canvas = event.currentTarget;
-    if (canvas.hasPointerCapture(event.pointerId)) {
-      canvas.releasePointerCapture(event.pointerId);
+  const finishDrawing = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const wrapper = event.currentTarget;
+    if (wrapper.hasPointerCapture(event.pointerId)) {
+      wrapper.releasePointerCapture(event.pointerId);
     }
 
     if (isPanning.current) {
@@ -449,22 +530,18 @@ export function useCanvasEngine() {
     if (isDrawing.current) {
       const context = contextRef.current;
       const snapshot = strokeSnapshotRef.current;
-      const strokeCanvas = strokeCanvasRef.current;
+      const layerId = strokeLayerIdRef.current;
+      const strokeCanvas = strokeTargetCanvasRef.current;
       const brushStroke = brushStrokeRef.current;
-      if (brushStroke && context && snapshot && strokeCanvas) {
-        context.putImageData(snapshot, 0, 0);
+      if (brushStroke && context && strokeCanvas) {
         context.save();
         context.globalAlpha = brushStroke.preset.opacity;
         context.globalCompositeOperation = "source-over";
         context.drawImage(strokeCanvas, 0, 0);
         context.restore();
       }
-      if (snapshot) {
-        redoStack.current = [];
-        undoStack.current.push(snapshot);
-        if (undoStack.current.length > HISTORY_LIMIT) {
-          undoStack.current.shift();
-        }
+      if (snapshot && layerId) {
+        pushUndoSnapshot(layerId, snapshot);
       }
       if (strokeContextRef.current && strokeCanvas) {
         strokeContextRef.current.clearRect(
@@ -473,6 +550,7 @@ export function useCanvasEngine() {
           strokeCanvas.width,
           strokeCanvas.height,
         );
+        strokeCanvas.style.display = "none";
       }
     }
 
@@ -482,14 +560,17 @@ export function useCanvasEngine() {
     brushStrokeRef.current = null;
     contextRef.current = null;
     strokeContextRef.current = null;
+    strokeTargetCanvasRef.current = null;
     strokeSnapshotRef.current = null;
+    strokeLayerIdRef.current = null;
     setCanUndo(undoStack.current.length > 0);
     setCanRedo(redoStack.current.length > 0);
   };
 
   return {
-    canvasRef,
     wrapperRef,
+    strokeCanvasRef,
+    registerLayerCanvas,
     handlePointerDown,
     handlePointerMove,
     handlePointerUp: finishDrawing,

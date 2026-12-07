@@ -2,6 +2,7 @@ import BrushToolButton from "./components/ui/BrushToolButton";
 import ColorPickerButton from "./components/ui/ColorPickerButton";
 import FillToolButton from "./components/ui/FillToolButton";
 import HandToolButton from "./components/ui/HandToolButton";
+import LayerPanel from "./components/ui/LayerPanel";
 import DrawingCanvas from "./features/canvas/DrawingCanvas";
 import { useCanvasEngine } from "./features/canvas/useCanvasEngine";
 
@@ -87,6 +88,7 @@ export default function App() {
           <HandToolButton engine={canvasEngine} />
           <FillToolButton />
           <ColorPickerButton />
+          <LayerPanel />
         </div>
 
         <div
@@ -125,7 +127,9 @@ export default function App() {
         </div>
       </header>
 
-      <DrawingCanvas engine={canvasEngine} />
+      <div style={{ display: "flex", flex: 1, minHeight: 0 }}>
+        <DrawingCanvas engine={canvasEngine} />
+      </div>
     </main>
   );
 }
