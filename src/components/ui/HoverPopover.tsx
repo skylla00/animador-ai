@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { useWorkspaceStore } from "../../stores/useWorkspaceStore";
 
@@ -14,16 +14,49 @@ export default function HoverPopover({
   children,
 }: HoverPopoverProps) {
   const [isHovered, setIsHovered] = useState(false);
+  const containerRef = useRef<HTMLDivElement>(null);
   const pinnedPopoverId = useWorkspaceStore(
     (state) => state.pinnedPopoverId,
   );
   const togglePinnedPopover = useWorkspaceStore(
     (state) => state.togglePinnedPopover,
   );
+  const closePinnedPopover = useWorkspaceStore(
+    (state) => state.closePinnedPopover,
+  );
   const isPinned = pinnedPopoverId === id;
+
+  useEffect(() => {
+    if (!isPinned) return;
+
+    const handlePointerDown = (event: PointerEvent) => {
+      if (
+        containerRef.current &&
+        !containerRef.current.contains(event.target as Node)
+      ) {
+        closePinnedPopover();
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") closePinnedPopover();
+    };
+
+    document.addEventListener("pointerdown", handlePointerDown, {
+      capture: true,
+    });
+    document.addEventListener("keydown", handleKeyDown);
+
+    return () => {
+      document.removeEventListener("pointerdown", handlePointerDown, {
+        capture: true,
+      });
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [isPinned, closePinnedPopover]);
 
   return (
     <div
+      ref={containerRef}
       onMouseEnter={() => {
         if (pinnedPopoverId === null) setIsHovered(true);
       }}
