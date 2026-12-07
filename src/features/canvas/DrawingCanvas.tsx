@@ -8,8 +8,9 @@ interface DrawingCanvasProps {
 
 export default function DrawingCanvas({ engine }: DrawingCanvasProps) {
   const {
-    canvasRef,
     wrapperRef,
+    strokeCanvasRef,
+    registerLayerCanvas,
     handlePointerDown,
     handlePointerMove,
     handlePointerUp,
@@ -19,6 +20,8 @@ export default function DrawingCanvas({ engine }: DrawingCanvasProps) {
   const isHandActive = useBrushStore((state) => state.activeTool === "hand");
   const canvasWidth = useProjectStore((state) => state.canvasWidth);
   const canvasHeight = useProjectStore((state) => state.canvasHeight);
+  const layers = useProjectStore((state) => state.layers);
+  const activeLayerId = useProjectStore((state) => state.activeLayerId);
 
   return (
     <section
@@ -26,6 +29,7 @@ export default function DrawingCanvas({ engine }: DrawingCanvasProps) {
       aria-label="Área de desenho"
       style={{
         display: "flex",
+        minWidth: 0,
         minHeight: 0,
         flex: 1,
         alignItems: "center",
@@ -36,7 +40,13 @@ export default function DrawingCanvas({ engine }: DrawingCanvasProps) {
     >
       <div
         ref={wrapperRef}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerUp}
+        onPointerCancel={handlePointerCancel}
+        onWheel={handleWheel}
         style={{
+          position: "relative",
           width: `min(100%, calc((100dvh - 120px) * ${canvasWidth} / ${canvasHeight}))`,
           maxHeight: "calc(100dvh - 120px)",
           aspectRatio: `${canvasWidth} / ${canvasHeight}`,
@@ -44,28 +54,45 @@ export default function DrawingCanvas({ engine }: DrawingCanvasProps) {
           transform: "translate3d(0px, 0px, 0) scale(1)",
           cursor: isHandActive ? "grab" : "crosshair",
           willChange: "transform",
+          background: "#ffffff",
+          boxShadow: "0 12px 36px rgb(0 0 0 / 24%)",
+          touchAction: "none",
         }}
       >
-        <canvas
-          ref={canvasRef}
-          width={canvasWidth}
-          height={canvasHeight}
-          aria-label={`Folha de desenho ${canvasWidth} por ${canvasHeight}`}
-          className="block max-w-full bg-white"
-          onPointerDown={handlePointerDown}
-          onPointerMove={handlePointerMove}
-          onPointerUp={handlePointerUp}
-          onPointerCancel={handlePointerCancel}
-          onWheel={handleWheel}
-          style={{
-            display: "block",
-            width: "100%",
-            height: "100%",
-            background: "#ffffff",
-            boxShadow: "0 12px 36px rgb(0 0 0 / 24%)",
-            touchAction: "none",
-          }}
-        />
+        {layers.map((layer) => (
+          <div key={layer.id} style={{ display: "contents" }}>
+            <canvas
+              ref={(canvas) => registerLayerCanvas(layer.id, canvas)}
+              width={canvasWidth}
+              height={canvasHeight}
+              aria-label={`${layer.name}, ${canvasWidth} por ${canvasHeight}`}
+              style={{
+                position: "absolute",
+                inset: 0,
+                display: layer.visible ? "block" : "none",
+                width: "100%",
+                height: "100%",
+                pointerEvents: "none",
+              }}
+            />
+            {layer.id === activeLayerId && (
+              <canvas
+                ref={strokeCanvasRef}
+                width={canvasWidth}
+                height={canvasHeight}
+                aria-hidden="true"
+                style={{
+                  position: "absolute",
+                  inset: 0,
+                  display: "none",
+                  width: "100%",
+                  height: "100%",
+                  pointerEvents: "none",
+                }}
+              />
+            )}
+          </div>
+        ))}
       </div>
     </section>
   );
