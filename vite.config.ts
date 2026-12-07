@@ -5,7 +5,13 @@ import process from "node:process";
 const host = process.env.TAURI_DEV_HOST;
 
 // https://vite.dev/config/
-export default defineConfig(() => ({
+export default defineConfig(({ command }) => ({
+  base:
+    command === "build" &&
+    !process.env.TAURI_ENV_PLATFORM &&
+    (process.env.GITHUB_PAGES === "true" || process.env.VITE_BASE_PATH)
+      ? process.env.VITE_BASE_PATH || "/animador-ai/"
+      : "./",
   plugins: [react()],
 
   // Vite options tailored for Tauri development and only applied in `tauri dev` or `tauri build`
