@@ -68,13 +68,29 @@ Organização estrita por domínio (*Feature-Driven Design*). Arquivos pequenos,
 ```text
 src/
 ├── components/
-│   └── ui/                      # Primitivos visuais estilo macOS (Sliders, Botões, Modais, SurfacePanel)
+│   └── ui/                      # Primitivos visuais e controles da interface
+│       ├── BrushToolButton.tsx  # Botão de seleção do pincel
+│       ├── Button.tsx           # Primitivo de botão reutilizável
+│       ├── ColorPickerButton.tsx # Seletor de cor ativa
+│       ├── FillToolButton.tsx   # Ferramenta de preenchimento
+│       ├── HandToolButton.tsx   # Ferramenta de navegação/arrasto
+│       ├── HoverPopover.tsx     # Popover acionado por interação
+│       ├── LayerPanel.tsx       # Painel de criação e gerenciamento de camadas
+│       ├── Modal.tsx            # Primitivo de janela modal
+│       ├── SelectToolButton.tsx # Ferramenta de seleção
+│       ├── Slider.tsx           # Controle deslizante reutilizável
+│       └── SurfacePanel.tsx     # Superfície visual dos painéis
 ├── features/
 │   ├── canvas/                  # [Fase 1] Motor gráfico de alta performance (60/120fps)
-│   │   ├── DrawingCanvas.tsx    # Gerencia os elementos <canvas> sobrepostos (Lineart, Cor, OnionSkin)
-│   │   ├── brushes.ts           # Configurações e matemática dos 7 pincéis
-│   │   ├── useCanvasEngine.ts   # Eventos de ponteiro/caneta, zoom/pan e pilha de Undo/Redo
-│   │   └── types.ts             # Modelos de traço, camadas, frames e coordenadas
+│   │   ├── DrawingCanvas.tsx    # Renderiza as camadas <canvas> e a área de desenho
+│   │   ├── brushes.ts           # Presets e matemática dos pincéis
+│   │   ├── selection.ts         # Utilitários de seleção e transformação
+│   │   ├── types.ts             # Tipos de pontos e traços do canvas
+│   │   ├── useCanvasEngine.ts   # Coordena eventos, camadas, histórico e ferramentas
+│   │   ├── useDrawingTool.ts    # Desenha traços e aplica o preenchimento
+│   │   ├── useHistory.ts        # Gerencia Undo/Redo
+│   │   ├── useSelectionTool.ts  # Gerencia seleção e recorte
+│   │   └── useViewport.ts       # Controla zoom e navegação da área de desenho
 │   ├── workspace/               # [Fases 2 & 3] Estrutura das duas barras retráteis e painéis integrados
 │   │   ├── WorkspaceLayout.tsx  # Coordena o Canvas em tela cheia + as duas barras retráteis
 │   │   ├── RetractableBar.tsx   # Componente base retrátil com slots customizáveis de botões
@@ -96,4 +112,6 @@ src/
 │   └── useProjectStore.ts       # Frames, estado da timeline, FPS e referência ativa
 ├── lib/
 │   └── tauri-bridge.ts          # Funções tipadas para salvar projetos/preferências no backend Rust
-└── App.tsx                      # Composição raiz: Canvas + WorkspaceLayout
+├── App.tsx                      # Composição raiz da interface e das ferramentas
+├── main.tsx                     # Inicialização do React e montagem da aplicação
+└── vite-env.d.ts                # Tipagens do ambiente Vite
