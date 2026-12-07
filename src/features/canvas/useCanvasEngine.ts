@@ -21,13 +21,14 @@ const MAX_ZOOM = 8;
 
 type DrawingPoint = CanvasPoint & { pressure: number };
 type LayerSnapshot = { layerId: string; imageData: ImageData };
+type StrokeBounds = { x: number; y: number; width: number; height: number };
 
 export function useCanvasEngine() {
   const canvasWidth = useProjectStore((state) => state.canvasWidth);
   const canvasHeight = useProjectStore((state) => state.canvasHeight);
   const wrapperRef = useRef<HTMLDivElement>(null);
   const layerCanvases = useRef(new Map<string, HTMLCanvasElement>());
-  const strokeCanvasRef = useRef<HTMLCanvasElement>(null);
+  const strokeBufferRef = useRef<HTMLCanvasElement | null>(null);
   const isDrawing = useRef(false);
   const isPanning = useRef(false);
   const spacePressed = useRef(false);
@@ -47,7 +48,6 @@ export function useCanvasEngine() {
   } | null>(null);
   const contextRef = useRef<CanvasRenderingContext2D | null>(null);
   const strokeContextRef = useRef<CanvasRenderingContext2D | null>(null);
-  const strokeTargetCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const strokeSnapshotRef = useRef<ImageData | null>(null);
   const strokeLayerIdRef = useRef<string | null>(null);
   const undoStack = useRef<LayerSnapshot[]>([]);
@@ -143,6 +143,62 @@ export function useCanvasEngine() {
     }
 
     return { canvas, context };
+  };
+
+  const getStrokeBounds = (
+    points: readonly CanvasPoint[],
+    padding: number,
+    width: number,
+    height: number,
+  ): StrokeBounds | null => {
+    if (points.length === 0) return null;
+
+    let minPointX = points[0].x;
+    let minPointY = points[0].y;
+    let maxPointX = points[0].x;
+    let maxPointY = points[0].y;
+    for (let index = 1; index < points.length; index += 1) {
+      const point = points[index];
+      minPointX = Math.min(minPointX, point.x);
+      minPointY = Math.min(minPointY, point.y);
+      maxPointX = Math.max(maxPointX, point.x);
+      maxPointY = Math.max(maxPointY, point.y);
+    }
+
+    const minX = Math.max(0, Math.floor(minPointX - padding));
+    const minY = Math.max(0, Math.floor(minPointY - padding));
+    const maxX = Math.min(width, Math.ceil(maxPointX + padding));
+    const maxY = Math.min(height, Math.ceil(maxPointY + padding));
+    if (maxX <= minX || maxY <= minY) return null;
+    return { x: minX, y: minY, width: maxX - minX, height: maxY - minY };
+  };
+
+  const renderStrokePreview = (
+    layerContext: CanvasRenderingContext2D,
+    snapshot: ImageData,
+    strokeContext: CanvasRenderingContext2D,
+    bounds: StrokeBounds | null,
+    opacity: number,
+  ) => {
+    if (!bounds) return;
+
+    const { x, y, width, height } = bounds;
+    layerContext.putImageData(snapshot, 0, 0, x, y, width, height);
+    layerContext.save();
+    layerContext.globalAlpha = opacity;
+    layerContext.globalCompositeOperation = "source-over";
+    layerContext.drawImage(
+      strokeContext.canvas,
+      x,
+      y,
+      width,
+      height,
+      x,
+      y,
+      width,
+      height,
+    );
+    layerContext.restore();
   };
 
   const pushUndoSnapshot = (layerId: string, imageData: ImageData) => {
@@ -435,27 +491,42 @@ export function useCanvasEngine() {
       brushStrokeRef.current = { preset, color };
       fillPointsRef.current =
         preset.id === "fill" ? [{ x: point.x, y: point.y }] : [];
-      const strokeCanvas = strokeCanvasRef.current;
-      if (!strokeCanvas) {
-        throw new Error("O buffer do traço não está disponível.");
+      let strokeBuffer = strokeBufferRef.current;
+      if (!strokeBuffer) {
+        strokeBuffer = layer.canvas.ownerDocument.createElement("canvas");
+        strokeBufferRef.current = strokeBuffer;
       }
-      const strokeContext = strokeCanvas.getContext("2d");
+      if (
+        strokeBuffer.width !== layer.canvas.width ||
+        strokeBuffer.height !== layer.canvas.height
+      ) {
+        strokeBuffer.width = layer.canvas.width;
+        strokeBuffer.height = layer.canvas.height;
+      }
+      const strokeContext = strokeBuffer.getContext("2d");
       if (!strokeContext) {
         throw new Error("Não foi possível obter o contexto do traço temporário.");
       }
       strokeContextRef.current = strokeContext;
-      strokeTargetCanvasRef.current = strokeCanvas;
-      strokeContext.clearRect(0, 0, strokeCanvas.width, strokeCanvas.height);
-      strokeCanvas.style.opacity = String(preset.opacity);
-      strokeCanvas.style.display = layers.find(({ id }) => id === activeLayerId)
-        ?.visible
-        ? "block"
-        : "none";
+      strokeContext.clearRect(0, 0, strokeBuffer.width, strokeBuffer.height);
       if (preset.id === "fill") {
         drawFillPolygon(strokeContext, fillPointsRef.current, color);
       } else {
         drawBrushDot(strokeContext, point, color, preset);
       }
+      const bounds = getStrokeBounds(
+        [point],
+        preset.size / 2 + 1,
+        layer.canvas.width,
+        layer.canvas.height,
+      );
+      renderStrokePreview(
+        layer.context,
+        snapshot,
+        strokeContext,
+        bounds,
+        preset.opacity,
+      );
     } else {
       brushStrokeRef.current = null;
       strokeContextRef.current = null;
@@ -501,15 +572,33 @@ export function useCanvasEngine() {
     }
 
     if (brushStroke) {
-      const strokeCanvas = strokeTargetCanvasRef.current;
       const strokeContext = strokeContextRef.current;
-      if (!strokeCanvas || !strokeContext) {
+      const snapshot = strokeSnapshotRef.current;
+      if (!strokeContext || !snapshot) {
         throw new Error("O buffer do traço não está disponível.");
       }
       if (brushStroke.preset.id === "fill") {
         fillPointsRef.current.push({ x: point.x, y: point.y });
-        strokeContext.clearRect(0, 0, strokeCanvas.width, strokeCanvas.height);
+        strokeContext.clearRect(
+          0,
+          0,
+          strokeContext.canvas.width,
+          strokeContext.canvas.height,
+        );
         drawFillPolygon(strokeContext, fillPointsRef.current, brushStroke.color);
+        const bounds = getStrokeBounds(
+          fillPointsRef.current,
+          1,
+          context.canvas.width,
+          context.canvas.height,
+        );
+        renderStrokePreview(
+          context,
+          snapshot,
+          strokeContext,
+          bounds,
+          brushStroke.preset.opacity,
+        );
       } else {
         drawBrushSegment(
           strokeContext,
@@ -517,6 +606,19 @@ export function useCanvasEngine() {
           point,
           brushStroke.color,
           brushStroke.preset,
+        );
+        const bounds = getStrokeBounds(
+          [previousPoint, point],
+          brushStroke.preset.size / 2 + 1,
+          context.canvas.width,
+          context.canvas.height,
+        );
+        renderStrokePreview(
+          context,
+          snapshot,
+          strokeContext,
+          bounds,
+          brushStroke.preset.opacity,
         );
       }
     } else {
@@ -547,29 +649,18 @@ export function useCanvasEngine() {
     }
 
     if (isDrawing.current) {
-      const context = contextRef.current;
       const snapshot = strokeSnapshotRef.current;
       const layerId = strokeLayerIdRef.current;
-      const strokeCanvas = strokeTargetCanvasRef.current;
-      const brushStroke = brushStrokeRef.current;
-      if (brushStroke && context && strokeCanvas) {
-        context.save();
-        context.globalAlpha = brushStroke.preset.opacity;
-        context.globalCompositeOperation = "source-over";
-        context.drawImage(strokeCanvas, 0, 0);
-        context.restore();
-      }
       if (snapshot && layerId) {
         pushUndoSnapshot(layerId, snapshot);
       }
-      if (strokeContextRef.current && strokeCanvas) {
+      if (strokeContextRef.current) {
         strokeContextRef.current.clearRect(
           0,
           0,
-          strokeCanvas.width,
-          strokeCanvas.height,
+          strokeContextRef.current.canvas.width,
+          strokeContextRef.current.canvas.height,
         );
-        strokeCanvas.style.display = "none";
       }
     }
 
@@ -579,7 +670,6 @@ export function useCanvasEngine() {
     brushStrokeRef.current = null;
     contextRef.current = null;
     strokeContextRef.current = null;
-    strokeTargetCanvasRef.current = null;
     strokeSnapshotRef.current = null;
     strokeLayerIdRef.current = null;
     setCanUndo(undoStack.current.length > 0);
@@ -588,7 +678,6 @@ export function useCanvasEngine() {
 
   return {
     wrapperRef,
-    strokeCanvasRef,
     registerLayerCanvas,
     handlePointerDown,
     handlePointerMove,
