@@ -111,6 +111,46 @@ export function useCanvasEngine() {
     isDrawingRef: drawing.isDrawing,
   });
   historyActionsRef.current = { pushUndoSnapshot, syncHistoryState };
+  const mergeLayerDown = useCallback(
+    (layerId?: string) => {
+      const {
+        layers,
+        activeLayerId,
+        removeLayer,
+        setActiveLayer,
+      } = useProjectStore.getState();
+      const upperIndex = layers.findIndex(
+        ({ id }) => id === (layerId ?? activeLayerId),
+      );
+      if (upperIndex <= 0) return;
+
+      const upperLayer = layers[upperIndex];
+      const lowerLayer = layers[upperIndex - 1];
+      const upperCanvas = layerCanvases.current.get(upperLayer.id);
+      const lower = getLayerContext(lowerLayer.id);
+      if (!upperCanvas || !lower) {
+        throw new Error("Os canvases necessários para mesclar não estão disponíveis.");
+      }
+
+      const snapshot = lower.context.getImageData(
+        0,
+        0,
+        lower.canvas.width,
+        lower.canvas.height,
+      );
+      pushUndoSnapshot(lowerLayer.id, snapshot);
+      lower.context.save();
+      lower.context.globalAlpha = upperLayer.opacity;
+      lower.context.globalCompositeOperation = "source-over";
+      lower.context.drawImage(upperCanvas, 0, 0);
+      lower.context.restore();
+
+      removeLayer(upperLayer.id);
+      setActiveLayer(lowerLayer.id);
+      syncHistoryState();
+    },
+    [getLayerContext, pushUndoSnapshot, syncHistoryState],
+  );
 
   const {
     handleSelectionDown,
@@ -255,6 +295,7 @@ export function useCanvasEngine() {
     undo,
     redo,
     clearActiveLayer,
+    mergeLayerDown,
     flipSelectionHorizontal,
     flipSelectionVertical,
   };

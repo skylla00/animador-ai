@@ -4,6 +4,8 @@ export interface Layer {
   id: string;
   name: string;
   visible: boolean;
+  opacity: number;
+  alphaLock: boolean;
 }
 
 interface ProjectState {
@@ -16,13 +18,23 @@ interface ProjectState {
   removeLayer: (id: string) => void;
   setActiveLayer: (id: string) => void;
   toggleLayerVisibility: (id: string) => void;
+  setLayerOpacity: (layerId: string, opacity: number) => void;
+  toggleLayerAlphaLock: (layerId: string) => void;
   moveLayer: (id: string, direction: "up" | "down") => void;
 }
 
 export const useProjectStore = create<ProjectState>((set) => ({
   canvasWidth: 1920,
   canvasHeight: 1080,
-  layers: [{ id: "layer-1", name: "Camada 1", visible: true }],
+  layers: [
+    {
+      id: "layer-1",
+      name: "Camada 1",
+      visible: true,
+      opacity: 1,
+      alphaLock: false,
+    },
+  ],
   activeLayerId: "layer-1",
   setCanvasSize: (canvasWidth, canvasHeight) =>
     set({ canvasWidth, canvasHeight }),
@@ -37,6 +49,8 @@ export const useProjectStore = create<ProjectState>((set) => ({
         id: `layer-${nextNumber}`,
         name: `Camada ${nextNumber}`,
         visible: true,
+        opacity: 1,
+        alphaLock: false,
       };
       const activeIndex = state.layers.findIndex(
         ({ id }) => id === state.activeLayerId,
@@ -72,6 +86,25 @@ export const useProjectStore = create<ProjectState>((set) => ({
     set((state) => ({
       layers: state.layers.map((layer) =>
         layer.id === id ? { ...layer, visible: !layer.visible } : layer,
+      ),
+    })),
+  setLayerOpacity: (layerId, opacity) =>
+    set((state) => ({
+      layers: state.layers.map((layer) =>
+        layer.id === layerId
+          ? {
+              ...layer,
+              opacity: Number.isFinite(opacity)
+                ? Math.min(1, Math.max(0, opacity))
+                : layer.opacity,
+            }
+          : layer,
+      ),
+    })),
+  toggleLayerAlphaLock: (layerId) =>
+    set((state) => ({
+      layers: state.layers.map((layer) =>
+        layer.id === layerId ? { ...layer, alphaLock: !layer.alphaLock } : layer,
       ),
     })),
   moveLayer: (id, direction) =>
