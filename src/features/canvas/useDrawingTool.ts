@@ -1,0 +1,406 @@
+import { useRef } from "react";
+import type {
+  MutableRefObject,
+  PointerEvent as ReactPointerEvent,
+  RefObject,
+} from "react";
+import { useBrushStore } from "../../stores/useBrushStore";
+import { useProjectStore } from "../../stores/useProjectStore";
+import {
+  BRUSH_PRESETS,
+  drawBrushDot,
+  drawBrushSegment,
+  drawFillPolygon,
+  floodFill,
+} from "./brushes";
+import type { BrushPreset } from "./brushes";
+import type { CanvasPoint } from "./types";
+
+type DrawingPoint = CanvasPoint & { pressure: number };
+type StrokeBounds = { x: number; y: number; width: number; height: number };
+type LayerContextGetter = (
+  layerId: string,
+) => { canvas: HTMLCanvasElement; context: CanvasRenderingContext2D } | null;
+type CanvasPointGetter = (
+  event: ReactPointerEvent<HTMLDivElement>,
+) => CanvasPoint;
+
+export type DrawingHistoryActions = {
+  pushUndoSnapshot: (layerId: string, imageData: ImageData) => void;
+  syncHistoryState: () => void;
+};
+
+type UseDrawingToolOptions = {
+  layerCanvasesRef: RefObject<Map<string, HTMLCanvasElement>>;
+  getLayerContext: LayerContextGetter;
+  getCanvasPoint: CanvasPointGetter;
+  historyActionsRef: MutableRefObject<DrawingHistoryActions | null>;
+};
+
+const getPressure = (event: ReactPointerEvent<HTMLDivElement>) => {
+  if (event.pointerType === "mouse") return 1;
+  return event.pressure > 0 ? event.pressure : 0.5;
+};
+
+const getStrokeBounds = (
+  points: readonly CanvasPoint[],
+  padding: number,
+  width: number,
+  height: number,
+): StrokeBounds | null => {
+  if (points.length === 0) return null;
+
+  let minPointX = points[0].x;
+  let minPointY = points[0].y;
+  let maxPointX = points[0].x;
+  let maxPointY = points[0].y;
+  for (let index = 1; index < points.length; index += 1) {
+    const point = points[index];
+    minPointX = Math.min(minPointX, point.x);
+    minPointY = Math.min(minPointY, point.y);
+    maxPointX = Math.max(maxPointX, point.x);
+    maxPointY = Math.max(maxPointY, point.y);
+  }
+
+  const minX = Math.max(0, Math.floor(minPointX - padding));
+  const minY = Math.max(0, Math.floor(minPointY - padding));
+  const maxX = Math.min(width, Math.ceil(maxPointX + padding));
+  const maxY = Math.min(height, Math.ceil(maxPointY + padding));
+  if (maxX <= minX || maxY <= minY) return null;
+  return { x: minX, y: minY, width: maxX - minX, height: maxY - minY };
+};
+
+const renderStrokePreview = (
+  layerContext: CanvasRenderingContext2D,
+  snapshot: ImageData,
+  strokeContext: CanvasRenderingContext2D,
+  bounds: StrokeBounds | null,
+  opacity: number,
+) => {
+  if (!bounds) return;
+
+  const { x, y, width, height } = bounds;
+  layerContext.putImageData(snapshot, 0, 0, x, y, width, height);
+  layerContext.save();
+  layerContext.globalAlpha = opacity;
+  layerContext.globalCompositeOperation = "source-over";
+  layerContext.drawImage(
+    strokeContext.canvas,
+    x,
+    y,
+    width,
+    height,
+    x,
+    y,
+    width,
+    height,
+  );
+  layerContext.restore();
+};
+
+export function useDrawingTool({
+  layerCanvasesRef,
+  getLayerContext,
+  getCanvasPoint,
+  historyActionsRef,
+}: UseDrawingToolOptions) {
+  const isDrawing = useRef(false);
+  const lastPoint = useRef<DrawingPoint | null>(null);
+  const fillPointsRef = useRef<CanvasPoint[]>([]);
+  const brushStrokeRef = useRef<{
+    preset: BrushPreset;
+    color: string;
+  } | null>(null);
+  const strokeBufferRef = useRef<HTMLCanvasElement | null>(null);
+  const contextRef = useRef<CanvasRenderingContext2D | null>(null);
+  const strokeContextRef = useRef<CanvasRenderingContext2D | null>(null);
+  const strokeSnapshotRef = useRef<ImageData | null>(null);
+  const strokeLayerIdRef = useRef<string | null>(null);
+
+  const historyActions = () => {
+    if (!historyActionsRef.current) {
+      throw new Error("O histórico do canvas não está disponível.");
+    }
+    return historyActionsRef.current;
+  };
+
+  const executeFloodFill = (
+    activeLayerId: string,
+    layer: { canvas: HTMLCanvasElement; context: CanvasRenderingContext2D },
+    point: CanvasPoint,
+    snapshot: ImageData,
+  ) => {
+    const { color, fillTolerance } = useBrushStore.getState();
+    const { layers } = useProjectStore.getState();
+    const collisionCanvas = layer.canvas.ownerDocument.createElement("canvas");
+    collisionCanvas.width = layer.canvas.width;
+    collisionCanvas.height = layer.canvas.height;
+    const collisionContext = collisionCanvas.getContext("2d");
+    if (!collisionContext) {
+      throw new Error("Não foi possível obter o contexto 2D do mapa de colisão.");
+    }
+    collisionContext.fillStyle = "#ffffff";
+    collisionContext.fillRect(0, 0, collisionCanvas.width, collisionCanvas.height);
+    for (const visibleLayer of layers) {
+      if (!visibleLayer.visible) continue;
+      const visibleCanvas = layerCanvasesRef.current.get(visibleLayer.id);
+      if (visibleCanvas) collisionContext.drawImage(visibleCanvas, 0, 0);
+    }
+
+    const compositeBefore = collisionContext.getImageData(
+      0,
+      0,
+      collisionCanvas.width,
+      collisionCanvas.height,
+    );
+    if (floodFill(collisionContext, point.x, point.y, color, fillTolerance)) {
+      const compositeAfter = collisionContext.getImageData(
+        0,
+        0,
+        collisionCanvas.width,
+        collisionCanvas.height,
+      );
+      const activeImage = layer.context.getImageData(
+        0,
+        0,
+        layer.canvas.width,
+        layer.canvas.height,
+      );
+      for (let index = 0; index < compositeAfter.data.length; index += 4) {
+        if (
+          compositeBefore.data[index] === compositeAfter.data[index] &&
+          compositeBefore.data[index + 1] === compositeAfter.data[index + 1] &&
+          compositeBefore.data[index + 2] === compositeAfter.data[index + 2] &&
+          compositeBefore.data[index + 3] === compositeAfter.data[index + 3]
+        ) {
+          continue;
+        }
+        activeImage.data[index] = compositeAfter.data[index];
+        activeImage.data[index + 1] = compositeAfter.data[index + 1];
+        activeImage.data[index + 2] = compositeAfter.data[index + 2];
+        activeImage.data[index + 3] = compositeAfter.data[index + 3];
+      }
+      layer.context.putImageData(activeImage, 0, 0);
+      historyActions().pushUndoSnapshot(activeLayerId, snapshot);
+    }
+    historyActions().syncHistoryState();
+  };
+
+  const handleDrawDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const { activeTool } = useBrushStore.getState();
+    const { activeLayerId } = useProjectStore.getState();
+    const layer = getLayerContext(activeLayerId);
+    if (!layer) {
+      throw new Error(`O canvas da camada ativa "${activeLayerId}" não está disponível.`);
+    }
+
+    event.preventDefault();
+    const snapshot = layer.context.getImageData(
+      0,
+      0,
+      layer.canvas.width,
+      layer.canvas.height,
+    );
+    if (activeTool === "fill") {
+      executeFloodFill(
+        activeLayerId,
+        layer,
+        getCanvasPoint(event),
+        snapshot,
+      );
+      return;
+    }
+
+    event.currentTarget.setPointerCapture(event.pointerId);
+    strokeSnapshotRef.current = snapshot;
+    strokeLayerIdRef.current = activeLayerId;
+    contextRef.current = layer.context;
+    const { color, brushSize, eraserSize, activeBrushId } =
+      useBrushStore.getState();
+    layer.context.globalCompositeOperation =
+      activeTool === "eraser" ? "destination-out" : "source-over";
+    layer.context.strokeStyle = color;
+    layer.context.fillStyle = color;
+    layer.context.lineWidth = activeTool === "eraser" ? eraserSize : brushSize;
+    layer.context.lineCap = "round";
+    layer.context.lineJoin = "round";
+
+    const point: DrawingPoint = {
+      ...getCanvasPoint(event),
+      pressure: getPressure(event),
+    };
+    if (activeTool === "brush") {
+      const selectedPreset = BRUSH_PRESETS.find(
+        ({ id }) => id === activeBrushId,
+      );
+      if (!selectedPreset) {
+        throw new Error(`Pincel desconhecido: ${activeBrushId}`);
+      }
+      const preset = { ...selectedPreset, size: brushSize };
+      brushStrokeRef.current = { preset, color };
+      fillPointsRef.current =
+        preset.id === "fill" ? [{ x: point.x, y: point.y }] : [];
+      let strokeBuffer = strokeBufferRef.current;
+      if (!strokeBuffer) {
+        strokeBuffer = layer.canvas.ownerDocument.createElement("canvas");
+        strokeBufferRef.current = strokeBuffer;
+      }
+      if (
+        strokeBuffer.width !== layer.canvas.width ||
+        strokeBuffer.height !== layer.canvas.height
+      ) {
+        strokeBuffer.width = layer.canvas.width;
+        strokeBuffer.height = layer.canvas.height;
+      }
+      const strokeContext = strokeBuffer.getContext("2d");
+      if (!strokeContext) {
+        throw new Error("Não foi possível obter o contexto do traço temporário.");
+      }
+      strokeContextRef.current = strokeContext;
+      strokeContext.clearRect(0, 0, strokeBuffer.width, strokeBuffer.height);
+      if (preset.id === "fill") {
+        drawFillPolygon(strokeContext, fillPointsRef.current, color);
+      } else {
+        drawBrushDot(strokeContext, point, color, preset);
+      }
+      const bounds = getStrokeBounds(
+        [point],
+        preset.size / 2 + 1,
+        layer.canvas.width,
+        layer.canvas.height,
+      );
+      renderStrokePreview(
+        layer.context,
+        snapshot,
+        strokeContext,
+        bounds,
+        preset.opacity,
+      );
+    } else {
+      brushStrokeRef.current = null;
+      strokeContextRef.current = null;
+      layer.context.beginPath();
+      layer.context.arc(point.x, point.y, layer.context.lineWidth / 2, 0, Math.PI * 2);
+      layer.context.fill();
+    }
+
+    lastPoint.current = point;
+    isDrawing.current = true;
+  };
+
+  const handleDrawMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const context = contextRef.current;
+    const previousPoint = lastPoint.current;
+    if (!isDrawing.current || !context || !previousPoint) return;
+
+    const point: DrawingPoint = {
+      ...getCanvasPoint(event),
+      pressure: getPressure(event),
+    };
+    const brushStroke = brushStrokeRef.current;
+    if (brushStroke) {
+      const smoothing = brushStroke.preset.stabilization;
+      point.x =
+        previousPoint.x + (point.x - previousPoint.x) * (1 - smoothing);
+      point.y =
+        previousPoint.y + (point.y - previousPoint.y) * (1 - smoothing);
+    }
+
+    if (Math.hypot(point.x - previousPoint.x, point.y - previousPoint.y) < 0.5) {
+      return;
+    }
+
+    if (brushStroke) {
+      const strokeContext = strokeContextRef.current;
+      const snapshot = strokeSnapshotRef.current;
+      if (!strokeContext || !snapshot) {
+        throw new Error("O buffer do traço não está disponível.");
+      }
+      if (brushStroke.preset.id === "fill") {
+        fillPointsRef.current.push({ x: point.x, y: point.y });
+        strokeContext.clearRect(
+          0,
+          0,
+          strokeContext.canvas.width,
+          strokeContext.canvas.height,
+        );
+        drawFillPolygon(strokeContext, fillPointsRef.current, brushStroke.color);
+        const bounds = getStrokeBounds(
+          fillPointsRef.current,
+          1,
+          context.canvas.width,
+          context.canvas.height,
+        );
+        renderStrokePreview(
+          context,
+          snapshot,
+          strokeContext,
+          bounds,
+          brushStroke.preset.opacity,
+        );
+      } else {
+        drawBrushSegment(
+          strokeContext,
+          previousPoint,
+          point,
+          brushStroke.color,
+          brushStroke.preset,
+        );
+        const bounds = getStrokeBounds(
+          [previousPoint, point],
+          brushStroke.preset.size / 2 + 1,
+          context.canvas.width,
+          context.canvas.height,
+        );
+        renderStrokePreview(
+          context,
+          snapshot,
+          strokeContext,
+          bounds,
+          brushStroke.preset.opacity,
+        );
+      }
+    } else {
+      context.beginPath();
+      context.moveTo(previousPoint.x, previousPoint.y);
+      context.lineTo(point.x, point.y);
+      context.stroke();
+    }
+    lastPoint.current = point;
+  };
+
+  const handleDrawUp = () => {
+    if (isDrawing.current) {
+      const snapshot = strokeSnapshotRef.current;
+      const layerId = strokeLayerIdRef.current;
+      if (snapshot && layerId) {
+        historyActions().pushUndoSnapshot(layerId, snapshot);
+      }
+      if (strokeContextRef.current) {
+        strokeContextRef.current.clearRect(
+          0,
+          0,
+          strokeContextRef.current.canvas.width,
+          strokeContextRef.current.canvas.height,
+        );
+      }
+    }
+
+    isDrawing.current = false;
+    lastPoint.current = null;
+    fillPointsRef.current = [];
+    brushStrokeRef.current = null;
+    contextRef.current = null;
+    strokeContextRef.current = null;
+    strokeSnapshotRef.current = null;
+    strokeLayerIdRef.current = null;
+    historyActions().syncHistoryState();
+  };
+
+  return {
+    isDrawing,
+    handleDrawDown,
+    handleDrawMove,
+    handleDrawUp,
+  };
+}
