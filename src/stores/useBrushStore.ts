@@ -2,7 +2,13 @@ import { create } from "zustand";
 import { BRUSH_PRESETS } from "../features/canvas/brushes";
 import type { BrushId } from "../features/canvas/brushes";
 
-export type ToolType = "brush" | "eraser" | "hand" | "fill" | "select";
+export type ToolType =
+  | "brush"
+  | "eraser"
+  | "hand"
+  | "fill"
+  | "select"
+  | "eyedropper";
 export type BrushTool = ToolType;
 export type SelectionMode = "rect" | "lasso" | "wand";
 

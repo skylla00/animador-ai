@@ -173,6 +173,40 @@ export function useCanvasEngine() {
     };
   };
 
+  const pickColorAt = (x: number, y: number) => {
+    const px = Math.floor(x);
+    const py = Math.floor(y);
+    if (px < 0 || px >= canvasWidth || py < 0 || py >= canvasHeight) return;
+
+    const document = wrapperRef.current?.ownerDocument;
+    if (!document) return;
+    const sampleCanvas = document.createElement("canvas");
+    sampleCanvas.width = 1;
+    sampleCanvas.height = 1;
+    const sampleContext = sampleCanvas.getContext("2d", {
+      willReadFrequently: true,
+    });
+    if (!sampleContext) {
+      throw new Error("Não foi possível obter o contexto 2D do conta-gotas.");
+    }
+
+    const { layers } = useProjectStore.getState();
+    for (const layer of layers) {
+      if (layer.visible === false) continue;
+      const layerCanvas = layerCanvases.current.get(layer.id);
+      if (layerCanvas) {
+        sampleContext.drawImage(layerCanvas, px, py, 1, 1, 0, 0, 1, 1);
+      }
+    }
+
+    const [r, g, b, a] = sampleContext.getImageData(0, 0, 1, 1).data;
+    if (a === 0) return;
+    const hex = `#${[r, g, b]
+      .map((channel) => channel.toString(16).padStart(2, "0"))
+      .join("")}`;
+    useBrushStore.getState().setColor(hex);
+  };
+
   const getPressure = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (event.pointerType === "mouse") return 1;
     return event.pressure > 0 ? event.pressure : 0.5;
@@ -580,6 +614,16 @@ export function useCanvasEngine() {
       return;
     }
     if (event.button !== 0) return;
+
+    if (
+      activeTool === "eyedropper" ||
+      (event.altKey && (activeTool === "brush" || activeTool === "fill"))
+    ) {
+      event.preventDefault();
+      const point = getCanvasPoint(event);
+      pickColorAt(point.x, point.y);
+      return;
+    }
 
     if (activeTool === "select") {
       event.preventDefault();

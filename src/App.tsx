@@ -6,6 +6,7 @@ import LayerPanel from "./components/ui/LayerPanel";
 import SelectToolButton from "./components/ui/SelectToolButton";
 import DrawingCanvas from "./features/canvas/DrawingCanvas";
 import { useCanvasEngine } from "./features/canvas/useCanvasEngine";
+import { useBrushStore } from "./stores/useBrushStore";
 
 const iconStyle = {
   width: 18,
@@ -33,6 +34,8 @@ export default function App() {
 
   const canvasEngine = useCanvasEngine();
   const { clearActiveLayer } = canvasEngine;
+  const activeTool = useBrushStore((state) => state.activeTool);
+  const setActiveTool = useBrushStore((state) => state.setActiveTool);
 
   return (
     <main
@@ -89,6 +92,33 @@ export default function App() {
           />
           <HandToolButton engine={canvasEngine} />
           <FillToolButton />
+          <button
+            type="button"
+            aria-label="Conta-Gotas"
+            aria-pressed={activeTool === "eyedropper"}
+            title="Conta-Gotas (ou Alt + Clique)"
+            onClick={() => setActiveTool("eyedropper")}
+            style={{
+              display: "inline-flex",
+              width: 38,
+              height: 38,
+              alignItems: "center",
+              justifyContent: "center",
+              border: "1px solid",
+              borderColor: activeTool === "eyedropper" ? "#7c9cff" : "#48494e",
+              borderRadius: 8,
+              background: activeTool === "eyedropper" ? "#39445f" : "#303136",
+              color: activeTool === "eyedropper" ? "#ffffff" : "#c8c9ce",
+              cursor: "pointer",
+            }}
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true" style={iconStyle}>
+              <path d="m14 7 3 3" />
+              <path d="m16.5 4.5 3 3-2.5 2.5-3-3 2.5-2.5Z" />
+              <path d="m14 7-8.5 8.5a2.1 2.1 0 0 0 3 3L17 10" />
+              <path d="m4 20 3-1" />
+            </svg>
+          </button>
           <SelectToolButton
             onFlipHorizontal={canvasEngine.flipSelectionHorizontal}
             onFlipVertical={canvasEngine.flipSelectionVertical}
