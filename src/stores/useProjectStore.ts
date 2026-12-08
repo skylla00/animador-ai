@@ -8,11 +8,19 @@ export interface Layer {
   alphaLock: boolean;
 }
 
+export interface Frame {
+  id: string;
+}
+
 interface ProjectState {
   canvasWidth: number;
   canvasHeight: number;
   layers: Layer[];
   activeLayerId: string;
+  frames: Frame[];
+  activeFrameIndex: number;
+  fps: number;
+  isPlaying: boolean;
   setCanvasSize: (width: number, height: number) => void;
   addLayer: () => void;
   removeLayer: (id: string) => void;
@@ -21,7 +29,21 @@ interface ProjectState {
   setLayerOpacity: (layerId: string, opacity: number) => void;
   toggleLayerAlphaLock: (layerId: string) => void;
   moveLayer: (id: string, direction: "up" | "down") => void;
+  setActiveFrameIndex: (index: number) => void;
+  addFrameAfterCurrent: () => void;
+  duplicateCurrentFrame: () => void;
+  removeFrame: () => void;
+  setFps: (fps: number) => void;
+  setIsPlaying: (isPlaying: boolean) => void;
 }
+
+const createNextFrameId = (frames: Frame[]) => {
+  let nextNumber = 1;
+  while (frames.some((frame) => frame.id === `frame-${nextNumber}`)) {
+    nextNumber += 1;
+  }
+  return `frame-${nextNumber}`;
+};
 
 export const useProjectStore = create<ProjectState>((set) => ({
   canvasWidth: 1920,
@@ -36,6 +58,10 @@ export const useProjectStore = create<ProjectState>((set) => ({
     },
   ],
   activeLayerId: "layer-1",
+  frames: [{ id: "frame-1" }],
+  activeFrameIndex: 0,
+  fps: 12,
+  isPlaying: false,
   setCanvasSize: (canvasWidth, canvasHeight) =>
     set({ canvasWidth, canvasHeight }),
   addLayer: () =>
@@ -119,4 +145,46 @@ export const useProjectStore = create<ProjectState>((set) => ({
       [layers[index], layers[targetIndex]] = [layers[targetIndex], layers[index]];
       return { layers };
     }),
+  setActiveFrameIndex: (index) =>
+    set((state) =>
+      Number.isInteger(index) && index >= 0 && index < state.frames.length
+        ? { activeFrameIndex: index }
+        : state,
+    ),
+  addFrameAfterCurrent: () =>
+    set((state) => {
+      const frame = { id: createNextFrameId(state.frames) };
+      const frames = [...state.frames];
+      frames.splice(state.activeFrameIndex + 1, 0, frame);
+      return { frames, activeFrameIndex: state.activeFrameIndex + 1 };
+    }),
+  duplicateCurrentFrame: () =>
+    set((state) => {
+      const frame = { id: createNextFrameId(state.frames) };
+      const frames = [...state.frames];
+      frames.splice(state.activeFrameIndex + 1, 0, frame);
+      return { frames, activeFrameIndex: state.activeFrameIndex + 1 };
+    }),
+  removeFrame: () =>
+    set((state) => {
+      if (state.frames.length <= 1) return state;
+
+      const frames = state.frames.filter(
+        (_, index) => index !== state.activeFrameIndex,
+      );
+      return {
+        frames,
+        activeFrameIndex: Math.min(
+          state.activeFrameIndex,
+          frames.length - 1,
+        ),
+      };
+    }),
+  setFps: (fps) =>
+    set((state) => ({
+      fps: Number.isFinite(fps)
+        ? Math.min(60, Math.max(1, fps))
+        : state.fps,
+    })),
+  setIsPlaying: (isPlaying) => set({ isPlaying }),
 }));

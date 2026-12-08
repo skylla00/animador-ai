@@ -1,0 +1,94 @@
+import { useCallback, useRef } from "react";
+import type { Layer } from "../../stores/useProjectStore";
+
+type LayerCanvases = ReadonlyMap<string, HTMLCanvasElement>;
+
+export function useFrameManager() {
+  const framePixels = useRef<Map<string, ImageData>>(new Map());
+
+  const saveCurrentFramePixels = useCallback(
+    (frameId: string, layers: Layer[], layerCanvases: LayerCanvases) => {
+      for (const layer of layers) {
+        const canvas = layerCanvases.get(layer.id);
+        if (!canvas) {
+          throw new Error(`O canvas da camada "${layer.id}" não está disponível.`);
+        }
+
+        const context = canvas.getContext("2d");
+        if (!context) {
+          throw new Error("Não foi possível obter o contexto 2D do canvas.");
+        }
+
+        framePixels.current.set(
+          `${frameId}:${layer.id}`,
+          context.getImageData(0, 0, canvas.width, canvas.height),
+        );
+      }
+    },
+    [],
+  );
+
+  const loadFramePixels = useCallback(
+    (
+      frameId: string,
+      layers: Layer[],
+      layerCanvases: LayerCanvases,
+      width: number,
+      height: number,
+    ) => {
+      for (const layer of layers) {
+        const canvas = layerCanvases.get(layer.id);
+        if (!canvas) {
+          throw new Error(`O canvas da camada "${layer.id}" não está disponível.`);
+        }
+
+        const context = canvas.getContext("2d");
+        if (!context) {
+          throw new Error("Não foi possível obter o contexto 2D do canvas.");
+        }
+
+        context.clearRect(0, 0, width, height);
+        const imageData = framePixels.current.get(`${frameId}:${layer.id}`);
+        if (imageData) context.putImageData(imageData, 0, 0);
+      }
+    },
+    [],
+  );
+
+  const duplicateFramePixels = useCallback(
+    (sourceFrameId: string, targetFrameId: string, layers: Layer[]) => {
+      for (const layer of layers) {
+        const imageData = framePixels.current.get(
+          `${sourceFrameId}:${layer.id}`,
+        );
+        if (!imageData) continue;
+
+        framePixels.current.set(
+          `${targetFrameId}:${layer.id}`,
+          new ImageData(
+            imageData.data.slice(),
+            imageData.width,
+            imageData.height,
+          ),
+        );
+      }
+    },
+    [],
+  );
+
+  const deleteFramePixels = useCallback(
+    (frameId: string, layers: Layer[]) => {
+      for (const layer of layers) {
+        framePixels.current.delete(`${frameId}:${layer.id}`);
+      }
+    },
+    [],
+  );
+
+  return {
+    saveCurrentFramePixels,
+    loadFramePixels,
+    duplicateFramePixels,
+    deleteFramePixels,
+  };
+}
