@@ -4,6 +4,7 @@ import FillToolButton from "./components/ui/FillToolButton";
 import HandToolButton from "./components/ui/HandToolButton";
 import LayerPanel from "./components/ui/LayerPanel";
 import SelectToolButton from "./components/ui/SelectToolButton";
+import TimelineBar from "./components/ui/TimelineBar";
 import DrawingCanvas from "./features/canvas/DrawingCanvas";
 import { useCanvasEngine } from "./features/canvas/useCanvasEngine";
 import { useBrushStore } from "./stores/useBrushStore";
@@ -177,9 +178,24 @@ export default function App() {
         </div>
       </header>
 
-      <div style={{ display: "flex", flex: 1, minHeight: 0 }}>
+      <div
+        style={{
+          display: "flex",
+          flex: 1,
+          minHeight: 0,
+          paddingBottom: 68,
+          boxSizing: "border-box",
+        }}
+      >
         <DrawingCanvas engine={canvasEngine} />
       </div>
+      <TimelineBar
+        onTogglePlay={canvasEngine.togglePlay}
+        onSelectFrame={canvasEngine.selectFrame}
+        onCreateFrame={canvasEngine.createFrame}
+        onDuplicateFrame={canvasEngine.duplicateFrame}
+        onDeleteFrame={canvasEngine.deleteFrame}
+      />
     </main>
   );
 }
