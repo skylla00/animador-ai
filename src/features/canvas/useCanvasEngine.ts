@@ -1,19 +1,28 @@
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { PointerEvent as ReactPointerEvent } from "react";
 import { useBrushStore } from "../../stores/useBrushStore";
 import { useProjectStore } from "../../stores/useProjectStore";
+import { useFrameManager } from "../animating/useFrameManager";
 import type { CanvasPoint } from "./types";
 import { useDrawingTool } from "./useDrawingTool";
 import type { DrawingHistoryActions } from "./useDrawingTool";
-import { useHistory } from "./useHistory";
 import { useSelectionTool } from "./useSelectionTool";
 import { useViewport } from "./useViewport";
+
+type LayerSnapshot = { layerId: string; imageData: ImageData };
+const HISTORY_LIMIT = 30;
 
 export function useCanvasEngine() {
   const canvasWidth = useProjectStore((state) => state.canvasWidth);
   const canvasHeight = useProjectStore((state) => state.canvasHeight);
   const wrapperRef = useRef<HTMLDivElement>(null);
   const layerCanvases = useRef(new Map<string, HTMLCanvasElement>());
+  const {
+    saveCurrentFramePixels,
+    loadFramePixels,
+    duplicateFramePixels,
+    deleteFramePixels,
+  } = useFrameManager();
 
   const registerLayerCanvas = useCallback(
     (layerId: string, canvas: HTMLCanvasElement | null) => {
@@ -96,20 +105,120 @@ export function useCanvasEngine() {
     getCanvasPoint,
     historyActionsRef,
   });
-  const {
-    canUndo,
-    canRedo,
-    undo,
-    redo,
-    clearActiveLayer,
+  const undoStack = useRef<LayerSnapshot[]>([]);
+  const redoStack = useRef<LayerSnapshot[]>([]);
+  const [canUndo, setCanUndo] = useState(false);
+  const [canRedo, setCanRedo] = useState(false);
+
+  const syncHistoryState = useCallback(() => {
+    setCanUndo(undoStack.current.length > 0);
+    setCanRedo(redoStack.current.length > 0);
+  }, []);
+
+  const pushUndoSnapshot = useCallback(
+    (layerId: string, imageData: ImageData) => {
+      redoStack.current = [];
+      undoStack.current.push({ layerId, imageData });
+      if (undoStack.current.length > HISTORY_LIMIT) undoStack.current.shift();
+    },
+    [],
+  );
+
+  const clearHistory = useCallback(() => {
+    undoStack.current = [];
+    redoStack.current = [];
+    syncHistoryState();
+  }, [syncHistoryState]);
+
+  const undo = useCallback(() => {
+    if (drawing.isDrawing.current) return;
+
+    while (undoStack.current.length > 0) {
+      const previous = undoStack.current.pop()!;
+      if (
+        !useProjectStore
+          .getState()
+          .layers.some(({ id }) => id === previous.layerId)
+      ) {
+        continue;
+      }
+      const layer = getLayerContext(previous.layerId);
+      if (!layer) continue;
+
+      const currentImage = layer.context.getImageData(
+        0,
+        0,
+        layer.canvas.width,
+        layer.canvas.height,
+      );
+      layer.context.putImageData(previous.imageData, 0, 0);
+      redoStack.current.push({
+        layerId: previous.layerId,
+        imageData: currentImage,
+      });
+      break;
+    }
+
+    syncHistoryState();
+  }, [drawing.isDrawing, getLayerContext, syncHistoryState]);
+
+  const redo = useCallback(() => {
+    if (drawing.isDrawing.current) return;
+
+    while (redoStack.current.length > 0) {
+      const next = redoStack.current.pop()!;
+      if (
+        !useProjectStore
+          .getState()
+          .layers.some(({ id }) => id === next.layerId)
+      ) {
+        continue;
+      }
+      const layer = getLayerContext(next.layerId);
+      if (!layer) continue;
+
+      const currentImage = layer.context.getImageData(
+        0,
+        0,
+        layer.canvas.width,
+        layer.canvas.height,
+      );
+      layer.context.putImageData(next.imageData, 0, 0);
+      undoStack.current.push({
+        layerId: next.layerId,
+        imageData: currentImage,
+      });
+      break;
+    }
+
+    syncHistoryState();
+  }, [drawing.isDrawing, getLayerContext, syncHistoryState]);
+
+  const clearActiveLayer = useCallback(() => {
+    const { activeLayerId, layers } = useProjectStore.getState();
+    if (!activeLayerId || !layers.some(({ id }) => id === activeLayerId)) return;
+
+    const layer = getLayerContext(activeLayerId);
+    if (!layer) return;
+
+    pushUndoSnapshot(
+      activeLayerId,
+      layer.context.getImageData(0, 0, canvasWidth, canvasHeight),
+    );
+    layer.context.clearRect(0, 0, canvasWidth, canvasHeight);
+    syncHistoryState();
+  }, [
+    canvasHeight,
+    canvasWidth,
+    getLayerContext,
     pushUndoSnapshot,
     syncHistoryState,
-  } = useHistory({
-    canvasWidth,
-    canvasHeight,
-    getLayerContext,
-    isDrawingRef: drawing.isDrawing,
-  });
+  ]);
+
+  useEffect(() => {
+    clearHistory();
+  }, [canvasWidth, canvasHeight, clearHistory]);
+
   historyActionsRef.current = { pushUndoSnapshot, syncHistoryState };
   const mergeLayerDown = useCallback(
     (layerId?: string) => {
@@ -171,6 +280,136 @@ export function useCanvasEngine() {
     pushUndoSnapshot,
     syncHistoryState,
   });
+
+  const selectFrame = useCallback(
+    (index: number) => {
+      const state = useProjectStore.getState();
+      if (
+        drawing.isDrawing.current ||
+        hasActiveSelection() ||
+        !Number.isInteger(index) ||
+        index < 0 ||
+        index >= state.frames.length ||
+        index === state.activeFrameIndex
+      ) {
+        return;
+      }
+
+      const currentFrame = state.frames[state.activeFrameIndex];
+      saveCurrentFramePixels(
+        currentFrame.id,
+        state.layers,
+        layerCanvases.current,
+      );
+      state.setActiveFrameIndex(index);
+      clearHistory();
+
+      const nextState = useProjectStore.getState();
+      loadFramePixels(
+        nextState.frames[index].id,
+        nextState.layers,
+        layerCanvases.current,
+        nextState.canvasWidth,
+        nextState.canvasHeight,
+      );
+    },
+    [
+      clearHistory,
+      drawing.isDrawing,
+      hasActiveSelection,
+      loadFramePixels,
+      saveCurrentFramePixels,
+    ],
+  );
+
+  const createFrame = useCallback(() => {
+    const state = useProjectStore.getState();
+    if (drawing.isDrawing.current || hasActiveSelection()) return;
+
+    saveCurrentFramePixels(
+      state.frames[state.activeFrameIndex].id,
+      state.layers,
+      layerCanvases.current,
+    );
+    state.addFrameAfterCurrent();
+    clearHistory();
+
+    const nextState = useProjectStore.getState();
+    loadFramePixels(
+      nextState.frames[nextState.activeFrameIndex].id,
+      nextState.layers,
+      layerCanvases.current,
+      nextState.canvasWidth,
+      nextState.canvasHeight,
+    );
+  }, [
+    clearHistory,
+    drawing.isDrawing,
+    hasActiveSelection,
+    loadFramePixels,
+    saveCurrentFramePixels,
+  ]);
+
+  const duplicateFrame = useCallback(() => {
+    const state = useProjectStore.getState();
+    if (drawing.isDrawing.current || hasActiveSelection()) return;
+
+    const sourceFrameId = state.frames[state.activeFrameIndex].id;
+    saveCurrentFramePixels(sourceFrameId, state.layers, layerCanvases.current);
+    state.duplicateCurrentFrame();
+
+    const nextState = useProjectStore.getState();
+    const targetFrameId = nextState.frames[nextState.activeFrameIndex].id;
+    duplicateFramePixels(sourceFrameId, targetFrameId, state.layers);
+    clearHistory();
+    loadFramePixels(
+      targetFrameId,
+      nextState.layers,
+      layerCanvases.current,
+      nextState.canvasWidth,
+      nextState.canvasHeight,
+    );
+  }, [
+    clearHistory,
+    drawing.isDrawing,
+    duplicateFramePixels,
+    hasActiveSelection,
+    loadFramePixels,
+    saveCurrentFramePixels,
+  ]);
+
+  const deleteFrame = useCallback(() => {
+    const state = useProjectStore.getState();
+    if (
+      drawing.isDrawing.current ||
+      hasActiveSelection() ||
+      state.frames.length <= 1
+    ) {
+      return;
+    }
+
+    const frameId = state.frames[state.activeFrameIndex].id;
+    saveCurrentFramePixels(frameId, state.layers, layerCanvases.current);
+    deleteFramePixels(frameId, state.layers);
+    state.removeFrame();
+    clearHistory();
+
+    const nextState = useProjectStore.getState();
+    loadFramePixels(
+      nextState.frames[nextState.activeFrameIndex].id,
+      nextState.layers,
+      layerCanvases.current,
+      nextState.canvasWidth,
+      nextState.canvasHeight,
+    );
+  }, [
+    clearHistory,
+    deleteFramePixels,
+    drawing.isDrawing,
+    hasActiveSelection,
+    loadFramePixels,
+    saveCurrentFramePixels,
+  ]);
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -298,5 +537,9 @@ export function useCanvasEngine() {
     mergeLayerDown,
     flipSelectionHorizontal,
     flipSelectionVertical,
+    selectFrame,
+    createFrame,
+    duplicateFrame,
+    deleteFrame,
   };
 }
