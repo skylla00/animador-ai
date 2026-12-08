@@ -15,6 +15,8 @@ const HISTORY_LIMIT = 30;
 export function useCanvasEngine() {
   const canvasWidth = useProjectStore((state) => state.canvasWidth);
   const canvasHeight = useProjectStore((state) => state.canvasHeight);
+  const fps = useProjectStore((state) => state.fps);
+  const isPlaying = useProjectStore((state) => state.isPlaying);
   const wrapperRef = useRef<HTMLDivElement>(null);
   const layerCanvases = useRef(new Map<string, HTMLCanvasElement>());
   const {
@@ -131,7 +133,7 @@ export function useCanvasEngine() {
   }, [syncHistoryState]);
 
   const undo = useCallback(() => {
-    if (drawing.isDrawing.current) return;
+    if (drawing.isDrawing.current || useProjectStore.getState().isPlaying) return;
 
     while (undoStack.current.length > 0) {
       const previous = undoStack.current.pop()!;
@@ -163,7 +165,7 @@ export function useCanvasEngine() {
   }, [drawing.isDrawing, getLayerContext, syncHistoryState]);
 
   const redo = useCallback(() => {
-    if (drawing.isDrawing.current) return;
+    if (drawing.isDrawing.current || useProjectStore.getState().isPlaying) return;
 
     while (redoStack.current.length > 0) {
       const next = redoStack.current.pop()!;
@@ -195,6 +197,8 @@ export function useCanvasEngine() {
   }, [drawing.isDrawing, getLayerContext, syncHistoryState]);
 
   const clearActiveLayer = useCallback(() => {
+    if (useProjectStore.getState().isPlaying) return;
+
     const { activeLayerId, layers } = useProjectStore.getState();
     if (!activeLayerId || !layers.some(({ id }) => id === activeLayerId)) return;
 
@@ -222,6 +226,8 @@ export function useCanvasEngine() {
   historyActionsRef.current = { pushUndoSnapshot, syncHistoryState };
   const mergeLayerDown = useCallback(
     (layerId?: string) => {
+      if (useProjectStore.getState().isPlaying) return;
+
       const {
         layers,
         activeLayerId,
@@ -280,11 +286,18 @@ export function useCanvasEngine() {
     pushUndoSnapshot,
     syncHistoryState,
   });
+  const flipSelectionHorizontalSafe = useCallback(() => {
+    if (!useProjectStore.getState().isPlaying) flipSelectionHorizontal();
+  }, [flipSelectionHorizontal]);
+  const flipSelectionVerticalSafe = useCallback(() => {
+    if (!useProjectStore.getState().isPlaying) flipSelectionVertical();
+  }, [flipSelectionVertical]);
 
   const selectFrame = useCallback(
     (index: number) => {
       const state = useProjectStore.getState();
       if (
+        state.isPlaying ||
         drawing.isDrawing.current ||
         hasActiveSelection() ||
         !Number.isInteger(index) ||
@@ -324,7 +337,13 @@ export function useCanvasEngine() {
 
   const createFrame = useCallback(() => {
     const state = useProjectStore.getState();
-    if (drawing.isDrawing.current || hasActiveSelection()) return;
+    if (
+      state.isPlaying ||
+      drawing.isDrawing.current ||
+      hasActiveSelection()
+    ) {
+      return;
+    }
 
     saveCurrentFramePixels(
       state.frames[state.activeFrameIndex].id,
@@ -352,7 +371,13 @@ export function useCanvasEngine() {
 
   const duplicateFrame = useCallback(() => {
     const state = useProjectStore.getState();
-    if (drawing.isDrawing.current || hasActiveSelection()) return;
+    if (
+      state.isPlaying ||
+      drawing.isDrawing.current ||
+      hasActiveSelection()
+    ) {
+      return;
+    }
 
     const sourceFrameId = state.frames[state.activeFrameIndex].id;
     saveCurrentFramePixels(sourceFrameId, state.layers, layerCanvases.current);
@@ -381,6 +406,7 @@ export function useCanvasEngine() {
   const deleteFrame = useCallback(() => {
     const state = useProjectStore.getState();
     if (
+      state.isPlaying ||
       drawing.isDrawing.current ||
       hasActiveSelection() ||
       state.frames.length <= 1
@@ -411,6 +437,71 @@ export function useCanvasEngine() {
     saveCurrentFramePixels,
   ]);
 
+  const togglePlay = useCallback(() => {
+    const state = useProjectStore.getState();
+    if (!state.isPlaying && drawing.isDrawing.current) return;
+    if (!state.isPlaying) cancelSelection();
+    state.setIsPlaying(!state.isPlaying);
+  }, [cancelSelection, drawing.isDrawing]);
+
+  useEffect(() => {
+    if (!isPlaying) return;
+
+    const initialState = useProjectStore.getState();
+    const initialFrame = initialState.frames[initialState.activeFrameIndex];
+    if (!initialFrame) return;
+
+    saveCurrentFramePixels(
+      initialFrame.id,
+      initialState.layers,
+      layerCanvases.current,
+    );
+
+    const frameDuration = 1000 / Math.max(1, fps);
+    let animationFrame = 0;
+    let previousTime: number | null = null;
+    let elapsed = 0;
+
+    const advanceFrames = (timestamp: number) => {
+      if (previousTime !== null) {
+        elapsed += timestamp - previousTime;
+        if (elapsed >= frameDuration) {
+          const steps = Math.floor(elapsed / frameDuration);
+          elapsed %= frameDuration;
+
+          const state = useProjectStore.getState();
+          const nextIndex =
+            (state.activeFrameIndex + steps) % state.frames.length;
+          if (nextIndex !== state.activeFrameIndex) {
+            state.setActiveFrameIndex(nextIndex);
+            clearHistory();
+
+            const nextState = useProjectStore.getState();
+            loadFramePixels(
+              nextState.frames[nextIndex].id,
+              nextState.layers,
+              layerCanvases.current,
+              nextState.canvasWidth,
+              nextState.canvasHeight,
+            );
+          }
+        }
+      }
+
+      previousTime = timestamp;
+      animationFrame = requestAnimationFrame(advanceFrames);
+    };
+
+    animationFrame = requestAnimationFrame(advanceFrames);
+    return () => cancelAnimationFrame(animationFrame);
+  }, [
+    clearHistory,
+    fps,
+    isPlaying,
+    loadFramePixels,
+    saveCurrentFramePixels,
+  ]);
+
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       const target = event.target;
@@ -422,17 +513,21 @@ export function useCanvasEngine() {
         return;
       }
 
+      const playing = useProjectStore.getState().isPlaying;
       if (event.key === "Enter" && hasActiveSelection()) {
+        if (playing) return;
         event.preventDefault();
         commitSelection();
         return;
       }
       if (event.key === "Escape" && hasActiveSelection()) {
+        if (playing) return;
         event.preventDefault();
         cancelSelection();
         return;
       }
       if (
+        !playing &&
         (event.key === "Delete" || event.key === "Backspace") &&
         deleteActiveSelection()
       ) {
@@ -480,6 +575,7 @@ export function useCanvasEngine() {
       startPan(event);
       return;
     }
+    if (useProjectStore.getState().isPlaying) return;
     if (event.button !== 0) return;
 
     if (
@@ -501,6 +597,7 @@ export function useCanvasEngine() {
 
   const handlePointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (movePan(event)) return;
+    if (useProjectStore.getState().isPlaying) return;
     if (handleSelectionMove(event)) return;
     drawing.handleDrawMove(event);
   };
@@ -512,6 +609,7 @@ export function useCanvasEngine() {
     }
 
     if (endPan()) return;
+    if (useProjectStore.getState().isPlaying) return;
     if (handleSelectionUp(event)) return;
     drawing.handleDrawUp();
   };
@@ -535,11 +633,12 @@ export function useCanvasEngine() {
     redo,
     clearActiveLayer,
     mergeLayerDown,
-    flipSelectionHorizontal,
-    flipSelectionVertical,
+    flipSelectionHorizontal: flipSelectionHorizontalSafe,
+    flipSelectionVertical: flipSelectionVerticalSafe,
     selectFrame,
     createFrame,
     duplicateFrame,
     deleteFrame,
+    togglePlay,
   };
 }
