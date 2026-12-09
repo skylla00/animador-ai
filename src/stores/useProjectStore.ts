@@ -10,6 +10,7 @@ export interface Layer {
 
 export interface Frame {
   id: string;
+  duration: number;
 }
 
 interface ProjectState {
@@ -35,6 +36,7 @@ interface ProjectState {
   duplicateCurrentFrame: () => void;
   removeFrame: () => void;
   moveActiveFrame: (direction: "left" | "right") => void;
+  setActiveFrameDuration: (duration: number) => void;
   setFps: (fps: number) => void;
   setIsPlaying: (isPlaying: boolean) => void;
   toggleOnionSkin: () => void;
@@ -61,7 +63,7 @@ export const useProjectStore = create<ProjectState>((set) => ({
     },
   ],
   activeLayerId: "layer-1",
-  frames: [{ id: "frame-1" }],
+  frames: [{ id: "frame-1", duration: 1 }],
   activeFrameIndex: 0,
   fps: 12,
   isPlaying: false,
@@ -157,14 +159,14 @@ export const useProjectStore = create<ProjectState>((set) => ({
     ),
   addFrameAfterCurrent: () =>
     set((state) => {
-      const frame = { id: createNextFrameId(state.frames) };
+      const frame = { id: createNextFrameId(state.frames), duration: 1 };
       const frames = [...state.frames];
       frames.splice(state.activeFrameIndex + 1, 0, frame);
       return { frames, activeFrameIndex: state.activeFrameIndex + 1 };
     }),
   duplicateCurrentFrame: () =>
     set((state) => {
-      const frame = { id: createNextFrameId(state.frames) };
+      const frame = { id: createNextFrameId(state.frames), duration: 1 };
       const frames = [...state.frames];
       frames.splice(state.activeFrameIndex + 1, 0, frame);
       return { frames, activeFrameIndex: state.activeFrameIndex + 1 };
@@ -198,6 +200,20 @@ export const useProjectStore = create<ProjectState>((set) => ({
         frames[state.activeFrameIndex],
       ];
       return { frames, activeFrameIndex: targetIndex };
+    }),
+  setActiveFrameDuration: (duration) =>
+    set((state) => {
+      if (!Number.isFinite(duration)) return state;
+
+      const activeFrame = state.frames[state.activeFrameIndex];
+      if (!activeFrame) return state;
+
+      const frames = [...state.frames];
+      frames[state.activeFrameIndex] = {
+        ...activeFrame,
+        duration: Math.min(24, Math.max(1, Math.round(duration))),
+      };
+      return { frames };
     }),
   setFps: (fps) =>
     set((state) => ({

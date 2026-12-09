@@ -592,30 +592,39 @@ export function useCanvasEngine() {
     let animationFrame = 0;
     let previousTime: number | null = null;
     let elapsed = 0;
+    let currentIndex = initialState.activeFrameIndex;
+    let currentFrameTicks = 0;
 
     const advanceFrames = (timestamp: number) => {
       if (previousTime !== null) {
         elapsed += timestamp - previousTime;
-        if (elapsed >= frameDuration) {
-          const steps = Math.floor(elapsed / frameDuration);
-          elapsed %= frameDuration;
+        const displayedIndex = currentIndex;
+        while (elapsed >= frameDuration) {
+          elapsed -= frameDuration;
+          currentFrameTicks += 1;
 
           const state = useProjectStore.getState();
-          const nextIndex =
-            (state.activeFrameIndex + steps) % state.frames.length;
-          if (nextIndex !== state.activeFrameIndex) {
-            state.setActiveFrameIndex(nextIndex);
-            clearHistory();
+          const currentFrame = state.frames[currentIndex];
+          if (!currentFrame) break;
+          if (currentFrameTicks < currentFrame.duration) continue;
 
-            const nextState = useProjectStore.getState();
-            loadFramePixels(
-              nextState.frames[nextIndex].id,
-              nextState.layers,
-              layerCanvases.current,
-              nextState.canvasWidth,
-              nextState.canvasHeight,
-            );
-          }
+          currentFrameTicks = 0;
+          currentIndex = (currentIndex + 1) % state.frames.length;
+        }
+
+        if (currentIndex !== displayedIndex) {
+          const state = useProjectStore.getState();
+          state.setActiveFrameIndex(currentIndex);
+          clearHistory();
+
+          const nextState = useProjectStore.getState();
+          loadFramePixels(
+            nextState.frames[currentIndex].id,
+            nextState.layers,
+            layerCanvases.current,
+            nextState.canvasWidth,
+            nextState.canvasHeight,
+          );
         }
       }
 
