@@ -20,7 +20,9 @@ export default function TimelineBar({
   const activeFrameIndex = useProjectStore((state) => state.activeFrameIndex);
   const fps = useProjectStore((state) => state.fps);
   const isPlaying = useProjectStore((state) => state.isPlaying);
+  const onionSkinEnabled = useProjectStore((state) => state.onionSkinEnabled);
   const setFps = useProjectStore((state) => state.setFps);
+  const toggleOnionSkin = useProjectStore((state) => state.toggleOnionSkin);
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -87,6 +89,19 @@ export default function TimelineBar({
             className="w-20 accent-blue-500"
           />
         </label>
+
+        <button
+          type="button"
+          onClick={toggleOnionSkin}
+          aria-pressed={onionSkinEnabled}
+          className={`shrink-0 rounded-md border px-2.5 py-1.5 text-xs font-medium ${
+            onionSkinEnabled
+              ? "border-violet-400 bg-violet-700 text-white"
+              : "border-neutral-600 text-neutral-300 hover:bg-neutral-700"
+          }`}
+        >
+          Onion Skin
+        </button>
 
         <div className="flex shrink-0 items-center gap-1.5">
           <button

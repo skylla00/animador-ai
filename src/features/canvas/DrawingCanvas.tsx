@@ -20,6 +20,8 @@ export default function DrawingCanvas({ engine }: DrawingCanvasProps) {
   const canvasWidth = useProjectStore((state) => state.canvasWidth);
   const canvasHeight = useProjectStore((state) => state.canvasHeight);
   const layers = useProjectStore((state) => state.layers);
+  const onionSkinEnabled = useProjectStore((state) => state.onionSkinEnabled);
+  const isPlaying = useProjectStore((state) => state.isPlaying);
 
   return (
     <section
@@ -57,6 +59,20 @@ export default function DrawingCanvas({ engine }: DrawingCanvasProps) {
           touchAction: "none",
         }}
       >
+        <canvas
+          ref={engine.onionCanvasRef}
+          width={canvasWidth}
+          height={canvasHeight}
+          aria-hidden="true"
+          style={{
+            position: "absolute",
+            inset: 0,
+            display: onionSkinEnabled && !isPlaying ? "block" : "none",
+            width: "100%",
+            height: "100%",
+            pointerEvents: "none",
+          }}
+        />
         {layers.map((layer) => (
           <div key={layer.id} style={{ display: "contents" }}>
             <canvas
