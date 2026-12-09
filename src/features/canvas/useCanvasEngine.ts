@@ -541,6 +541,33 @@ export function useCanvasEngine() {
     saveCurrentFramePixels,
   ]);
 
+  const moveFrame = useCallback(
+    (direction: "left" | "right") => {
+      const state = useProjectStore.getState();
+      const targetIndex =
+        state.activeFrameIndex + (direction === "left" ? -1 : 1);
+      if (
+        state.isPlaying ||
+        drawing.isDrawing.current ||
+        hasActiveSelection() ||
+        targetIndex < 0 ||
+        targetIndex >= state.frames.length
+      ) {
+        return;
+      }
+
+      const activeFrame = state.frames[state.activeFrameIndex];
+      if (!activeFrame) return;
+      saveCurrentFramePixels(
+        activeFrame.id,
+        state.layers,
+        layerCanvases.current,
+      );
+      state.moveActiveFrame(direction);
+    },
+    [drawing.isDrawing, hasActiveSelection, saveCurrentFramePixels],
+  );
+
   const togglePlay = useCallback(() => {
     const state = useProjectStore.getState();
     if (!state.isPlaying && drawing.isDrawing.current) return;
@@ -744,6 +771,7 @@ export function useCanvasEngine() {
     createFrame,
     duplicateFrame,
     deleteFrame,
+    moveFrame,
     togglePlay,
   };
 }
