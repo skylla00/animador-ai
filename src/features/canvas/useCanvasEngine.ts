@@ -3,6 +3,8 @@ import type { PointerEvent as ReactPointerEvent } from "react";
 import { useBrushStore } from "../../stores/useBrushStore";
 import { useProjectStore } from "../../stores/useProjectStore";
 import { useFrameManager } from "../animating/useFrameManager";
+import { renderOnionSkin } from "../animating/onionSkin";
+import type { OnionSkinLayerImage } from "../animating/onionSkin";
 import type { CanvasPoint } from "./types";
 import { useDrawingTool } from "./useDrawingTool";
 import type { DrawingHistoryActions } from "./useDrawingTool";
@@ -17,7 +19,12 @@ export function useCanvasEngine() {
   const canvasHeight = useProjectStore((state) => state.canvasHeight);
   const fps = useProjectStore((state) => state.fps);
   const isPlaying = useProjectStore((state) => state.isPlaying);
+  const layers = useProjectStore((state) => state.layers);
+  const frames = useProjectStore((state) => state.frames);
+  const activeFrameIndex = useProjectStore((state) => state.activeFrameIndex);
+  const onionSkinEnabled = useProjectStore((state) => state.onionSkinEnabled);
   const wrapperRef = useRef<HTMLDivElement>(null);
+  const onionCanvasRef = useRef<HTMLCanvasElement>(null);
   const layerCanvases = useRef(new Map<string, HTMLCanvasElement>());
   const {
     saveCurrentFramePixels,
@@ -99,6 +106,103 @@ export function useCanvasEngine() {
 
   const { zoomPercent, setZoom, zoomIn, zoomOut, resetView, handleWheel,
     spacePressed, startPan, movePan, endPan } = useViewport(wrapperRef);
+
+  useEffect(() => {
+    const onionCanvas = onionCanvasRef.current;
+    if (!onionCanvas) return;
+
+    if (!onionSkinEnabled) {
+      const context = onionCanvas.getContext("2d");
+      if (!context) {
+        throw new Error("Não foi possível obter o contexto 2D do Onion Skin.");
+      }
+      context.clearRect(0, 0, canvasWidth, canvasHeight);
+      return;
+    }
+    if (isPlaying) return;
+
+    const state = useProjectStore.getState();
+    const frame = state.frames[state.activeFrameIndex];
+    if (!frame) return;
+
+    const currentPixels = new Map<string, ImageData>();
+    for (const layer of state.layers) {
+      const layerContext = getLayerContext(layer.id);
+      if (!layerContext) {
+        throw new Error(`O canvas da camada "${layer.id}" não está disponível.`);
+      }
+      currentPixels.set(
+        layer.id,
+        layerContext.context.getImageData(0, 0, canvasWidth, canvasHeight),
+      );
+    }
+
+    const captureNeighborFrame = (index: number): OnionSkinLayerImage[] => {
+      const neighborFrame = state.frames[index];
+      if (!neighborFrame) return [];
+
+      loadFramePixels(
+        neighborFrame.id,
+        state.layers,
+        layerCanvases.current,
+        canvasWidth,
+        canvasHeight,
+      );
+      return state.layers.flatMap((layer) => {
+        if (!layer.visible) return [];
+        const layerContext = getLayerContext(layer.id);
+        if (!layerContext) {
+          throw new Error(
+            `O canvas da camada "${layer.id}" não está disponível.`,
+          );
+        }
+        return [
+          {
+            imageData: layerContext.context.getImageData(
+              0,
+              0,
+              canvasWidth,
+              canvasHeight,
+            ),
+            opacity: layer.opacity,
+          },
+        ];
+      });
+    };
+
+    let previousImages: OnionSkinLayerImage[] = [];
+    let nextImages: OnionSkinLayerImage[] = [];
+    try {
+      previousImages = captureNeighborFrame(state.activeFrameIndex - 1);
+      nextImages = captureNeighborFrame(state.activeFrameIndex + 1);
+    } finally {
+      for (const [layerId, imageData] of currentPixels) {
+        const layerContext = getLayerContext(layerId);
+        if (!layerContext) {
+          throw new Error(`O canvas da camada "${layerId}" não está disponível.`);
+        }
+        layerContext.context.putImageData(imageData, 0, 0);
+      }
+    }
+
+    renderOnionSkin(
+      onionCanvas,
+      previousImages,
+      nextImages,
+      canvasWidth,
+      canvasHeight,
+    );
+  }, [
+    activeFrameIndex,
+    canvasHeight,
+    canvasWidth,
+    frames,
+    getLayerContext,
+    isPlaying,
+    layers,
+    loadFramePixels,
+    onionSkinEnabled,
+  ]);
 
   const historyActionsRef = useRef<DrawingHistoryActions | null>(null);
   const drawing = useDrawingTool({
@@ -616,6 +720,7 @@ export function useCanvasEngine() {
 
   return {
     wrapperRef,
+    onionCanvasRef,
     registerLayerCanvas,
     handlePointerDown,
     handlePointerMove,

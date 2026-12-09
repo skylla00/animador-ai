@@ -21,6 +21,7 @@ interface ProjectState {
   activeFrameIndex: number;
   fps: number;
   isPlaying: boolean;
+  onionSkinEnabled: boolean;
   setCanvasSize: (width: number, height: number) => void;
   addLayer: () => void;
   removeLayer: (id: string) => void;
@@ -35,6 +36,7 @@ interface ProjectState {
   removeFrame: () => void;
   setFps: (fps: number) => void;
   setIsPlaying: (isPlaying: boolean) => void;
+  toggleOnionSkin: () => void;
 }
 
 const createNextFrameId = (frames: Frame[]) => {
@@ -62,6 +64,7 @@ export const useProjectStore = create<ProjectState>((set) => ({
   activeFrameIndex: 0,
   fps: 12,
   isPlaying: false,
+  onionSkinEnabled: true,
   setCanvasSize: (canvasWidth, canvasHeight) =>
     set({ canvasWidth, canvasHeight }),
   addLayer: () =>
@@ -187,4 +190,6 @@ export const useProjectStore = create<ProjectState>((set) => ({
         : state.fps,
     })),
   setIsPlaying: (isPlaying) => set({ isPlaying }),
+  toggleOnionSkin: () =>
+    set((state) => ({ onionSkinEnabled: !state.onionSkinEnabled })),
 }));
