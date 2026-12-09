@@ -23,6 +23,7 @@ export default function TimelineBar({
   const onionSkinEnabled = useProjectStore((state) => state.onionSkinEnabled);
   const setFps = useProjectStore((state) => state.setFps);
   const toggleOnionSkin = useProjectStore((state) => state.toggleOnionSkin);
+  const moveActiveFrame = useProjectStore((state) => state.moveActiveFrame);
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -127,6 +128,22 @@ export default function TimelineBar({
             className="rounded-md border border-red-900 px-2.5 py-1.5 text-xs text-red-300 hover:bg-red-950 disabled:cursor-not-allowed disabled:opacity-40"
           >
             Excluir
+          </button>
+          <button
+            type="button"
+            onClick={() => moveActiveFrame("left")}
+            disabled={activeFrameIndex === 0 || isPlaying}
+            className="rounded-md border border-neutral-600 px-2.5 py-1.5 text-xs hover:bg-neutral-700 disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            ← Mover
+          </button>
+          <button
+            type="button"
+            onClick={() => moveActiveFrame("right")}
+            disabled={activeFrameIndex === frames.length - 1 || isPlaying}
+            className="rounded-md border border-neutral-600 px-2.5 py-1.5 text-xs hover:bg-neutral-700 disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            Mover →
           </button>
         </div>
 

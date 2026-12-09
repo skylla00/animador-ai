@@ -34,6 +34,7 @@ interface ProjectState {
   addFrameAfterCurrent: () => void;
   duplicateCurrentFrame: () => void;
   removeFrame: () => void;
+  moveActiveFrame: (direction: "left" | "right") => void;
   setFps: (fps: number) => void;
   setIsPlaying: (isPlaying: boolean) => void;
   toggleOnionSkin: () => void;
@@ -182,6 +183,21 @@ export const useProjectStore = create<ProjectState>((set) => ({
           frames.length - 1,
         ),
       };
+    }),
+  moveActiveFrame: (direction) =>
+    set((state) => {
+      if (state.isPlaying) return state;
+
+      const targetIndex =
+        state.activeFrameIndex + (direction === "left" ? -1 : 1);
+      if (targetIndex < 0 || targetIndex >= state.frames.length) return state;
+
+      const frames = [...state.frames];
+      [frames[state.activeFrameIndex], frames[targetIndex]] = [
+        frames[targetIndex],
+        frames[state.activeFrameIndex],
+      ];
+      return { frames, activeFrameIndex: targetIndex };
     }),
   setFps: (fps) =>
     set((state) => ({
