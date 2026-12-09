@@ -18,12 +18,17 @@ export default function TimelineBar({
 }: TimelineBarProps) {
   const frames = useProjectStore((state) => state.frames);
   const activeFrameIndex = useProjectStore((state) => state.activeFrameIndex);
+  const activeFrameDuration =
+    frames[activeFrameIndex]?.duration ?? 1;
   const fps = useProjectStore((state) => state.fps);
   const isPlaying = useProjectStore((state) => state.isPlaying);
   const onionSkinEnabled = useProjectStore((state) => state.onionSkinEnabled);
   const setFps = useProjectStore((state) => state.setFps);
   const toggleOnionSkin = useProjectStore((state) => state.toggleOnionSkin);
   const moveActiveFrame = useProjectStore((state) => state.moveActiveFrame);
+  const setActiveFrameDuration = useProjectStore(
+    (state) => state.setActiveFrameDuration,
+  );
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -148,11 +153,40 @@ export default function TimelineBar({
         </div>
 
         <div
+          className="flex shrink-0 items-center gap-1 text-xs text-neutral-300"
+          aria-label="Exposição do quadro ativo"
+        >
+          <span>Exposição:</span>
+          <button
+            type="button"
+            onClick={() => setActiveFrameDuration(activeFrameDuration - 1)}
+            disabled={isPlaying || activeFrameDuration <= 1}
+            aria-label="Diminuir exposição"
+            className="h-6 w-6 rounded border border-neutral-600 text-sm hover:bg-neutral-700 disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            -
+          </button>
+          <span className="min-w-6 text-center font-medium">
+            {activeFrameDuration}x
+          </span>
+          <button
+            type="button"
+            onClick={() => setActiveFrameDuration(activeFrameDuration + 1)}
+            disabled={isPlaying || activeFrameDuration >= 24}
+            aria-label="Aumentar exposição"
+            className="h-6 w-6 rounded border border-neutral-600 text-sm hover:bg-neutral-700 disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            +
+          </button>
+        </div>
+
+        <div
           className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto py-1"
           aria-label="Quadros"
         >
           {frames.map((frame, index) => {
             const isActive = index === activeFrameIndex;
+            const cardWidth = Math.min(96, 48 + (frame.duration - 1) * 8);
             return (
               <button
                 key={frame.id}
@@ -161,13 +195,19 @@ export default function TimelineBar({
                 disabled={isPlaying}
                 aria-label={`Selecionar quadro ${index + 1}`}
                 aria-pressed={isActive}
-                className={`flex h-9 min-w-12 shrink-0 items-center justify-center rounded-md border text-sm transition-colors disabled:cursor-not-allowed ${
+                className={`flex h-9 shrink-0 items-center justify-center gap-1 rounded-md border px-2 text-sm transition-colors disabled:cursor-not-allowed ${
                   isActive
                     ? "border-blue-400 bg-blue-600 font-semibold text-white"
                     : "border-neutral-600 bg-neutral-800 text-neutral-300 hover:bg-neutral-700"
                 }`}
+                style={{ minWidth: cardWidth }}
               >
                 {index + 1}
+                {frame.duration > 1 && (
+                  <span className="text-[10px] font-normal text-neutral-300">
+                    {frame.duration}x
+                  </span>
+                )}
               </button>
             );
           })}
