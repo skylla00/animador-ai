@@ -12,18 +12,20 @@ import {
 import MiniButton from "../../../components/ui/MiniButton";
 import Popover from "../../../components/ui/Popover";
 import ToolButton, { TOOL_ICON_PROPS } from "../../../components/ui/ToolButton";
-import { deleteLayerThumbnails } from "../../animating/frameThumbnails";
 import { useProjectStore } from "../../../stores/useProjectStore";
 
 interface LayersToolProps {
   mergeLayerDown: (layerId?: string) => void;
+  onRemoveLayer: (layerId: string) => void;
 }
 
-export default function LayersTool({ mergeLayerDown }: LayersToolProps) {
+export default function LayersTool({
+  mergeLayerDown,
+  onRemoveLayer,
+}: LayersToolProps) {
   const layers = useProjectStore((state) => state.layers);
   const activeLayerId = useProjectStore((state) => state.activeLayerId);
   const addLayer = useProjectStore((state) => state.addLayer);
-  const removeLayer = useProjectStore((state) => state.removeLayer);
   const setActiveLayer = useProjectStore((state) => state.setActiveLayer);
   const toggleLayerVisibility = useProjectStore(
     (state) => state.toggleLayerVisibility,
@@ -112,10 +114,7 @@ export default function LayersTool({ mergeLayerDown }: LayersToolProps) {
                   title="Excluir camada"
                   isDanger
                   disabled={layers.length <= 1}
-                  onClick={() => {
-                    removeLayer(layer.id);
-                    deleteLayerThumbnails(layer.id);
-                  }}
+                  onClick={() => onRemoveLayer(layer.id)}
                 >
                   <Trash2 size={14} />
                 </MiniButton>

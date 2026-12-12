@@ -93,10 +93,20 @@ export function useFrameManager() {
     [],
   );
 
+  const deleteLayerPixels = useCallback((layerId: string) => {
+    const suffix = `:${layerId}`;
+    for (const key of framePixels.current.keys()) {
+      if (key.endsWith(suffix)) {
+        framePixels.current.delete(key);
+      }
+    }
+  }, []);
+
   return {
     saveCurrentFramePixels,
     loadFramePixels,
     duplicateFramePixels,
     deleteFramePixels,
+    deleteLayerPixels,
   };
 }

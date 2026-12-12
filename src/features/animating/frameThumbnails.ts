@@ -1,6 +1,6 @@
 import type { Layer } from "../../stores/useProjectStore";
 
-export const THUMBNAIL_WIDTH = 320;
+export const THUMBNAIL_WIDTH = 512;
 
 type LayerCanvases = ReadonlyMap<string, HTMLCanvasElement>;
 
