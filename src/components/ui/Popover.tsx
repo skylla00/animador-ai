@@ -1,23 +1,19 @@
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
+import { AnimatePresence, motion } from "motion/react";
 import { useWorkspaceStore } from "../../stores/useWorkspaceStore";
 
-interface HoverPopoverProps {
+interface PopoverProps {
   id: string;
   trigger: ReactNode;
   children: ReactNode;
 }
 
-export default function HoverPopover({
-  id,
-  trigger,
-  children,
-}: HoverPopoverProps) {
+/** Abre ao passar o mouse e fixa ao clicar (mesma lógica do HoverPopover antigo). */
+export default function Popover({ id, trigger, children }: PopoverProps) {
   const [isHovered, setIsHovered] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
-  const pinnedPopoverId = useWorkspaceStore(
-    (state) => state.pinnedPopoverId,
-  );
+  const pinnedPopoverId = useWorkspaceStore((state) => state.pinnedPopoverId);
   const togglePinnedPopover = useWorkspaceStore(
     (state) => state.togglePinnedPopover,
   );
@@ -25,6 +21,7 @@ export default function HoverPopover({
     (state) => state.closePinnedPopover,
   );
   const isPinned = pinnedPopoverId === id;
+  const isVisible = isPinned || (isHovered && pinnedPopoverId === null);
 
   useEffect(() => {
     if (!isPinned) return;
@@ -61,37 +58,26 @@ export default function HoverPopover({
         if (pinnedPopoverId === null) setIsHovered(true);
       }}
       onMouseLeave={() => setIsHovered(false)}
-      style={{ position: "relative", display: "inline-flex" }}
+      className="relative inline-flex"
     >
-      <div
-        onClickCapture={() => togglePinnedPopover(id)}
-        style={{ display: "inline-flex" }}
-      >
+      <div onClickCapture={() => togglePinnedPopover(id)} className="inline-flex">
         {trigger}
       </div>
-      {(isPinned || (isHovered && pinnedPopoverId === null)) && (
-        <div
-          style={{
-            position: "absolute",
-            top: "100%",
-            left: 0,
-            zIndex: 1000,
-            paddingTop: 8,
-          }}
-        >
-          <div
-            style={{
-              padding: 12,
-              border: "1px solid #d1d1d1",
-              borderRadius: 6,
-              background: "#ffffff",
-              boxShadow: "0 4px 12px rgb(0 0 0 / 20%)",
-            }}
+      <AnimatePresence>
+        {isVisible && (
+          <motion.div
+            initial={{ opacity: 0, y: -6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
+            transition={{ duration: 0.14, ease: "easeOut" }}
+            className="absolute left-0 top-full z-[1000] pt-2"
           >
-            {children}
-          </div>
-        </div>
-      )}
+            <div className="rounded-xl border border-line bg-surface p-3 text-sm text-fg shadow-xl">
+              {children}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
