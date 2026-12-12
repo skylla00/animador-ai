@@ -1,5 +1,10 @@
 import { useCallback, useRef } from "react";
 import type { Layer } from "../../stores/useProjectStore";
+import {
+  captureFrameThumbnail,
+  copyFrameThumbnail,
+  deleteFrameThumbnail,
+} from "./frameThumbnails";
 
 type LayerCanvases = ReadonlyMap<string, HTMLCanvasElement>;
 
@@ -24,6 +29,7 @@ export function useFrameManager() {
           context.getImageData(0, 0, canvas.width, canvas.height),
         );
       }
+      captureFrameThumbnail(frameId, layers, layerCanvases);
     },
     [],
   );
@@ -72,6 +78,7 @@ export function useFrameManager() {
           ),
         );
       }
+      copyFrameThumbnail(sourceFrameId, targetFrameId, layers);
     },
     [],
   );
@@ -81,14 +88,25 @@ export function useFrameManager() {
       for (const layer of layers) {
         framePixels.current.delete(`${frameId}:${layer.id}`);
       }
+      deleteFrameThumbnail(frameId, layers);
     },
     [],
   );
+
+  const deleteLayerPixels = useCallback((layerId: string) => {
+    const suffix = `:${layerId}`;
+    for (const key of framePixels.current.keys()) {
+      if (key.endsWith(suffix)) {
+        framePixels.current.delete(key);
+      }
+    }
+  }, []);
 
   return {
     saveCurrentFramePixels,
     loadFramePixels,
     duplicateFramePixels,
     deleteFramePixels,
+    deleteLayerPixels,
   };
 }

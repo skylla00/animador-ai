@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { PointerEvent as ReactPointerEvent } from "react";
 import { useBrushStore } from "../../stores/useBrushStore";
 import { useProjectStore } from "../../stores/useProjectStore";
+import { deleteLayerThumbnails } from "../animating/frameThumbnails";
 import { useFrameManager } from "../animating/useFrameManager";
 import { renderOnionSkin } from "../animating/onionSkin";
 import type { OnionSkinLayerImage } from "../animating/onionSkin";
@@ -31,7 +32,25 @@ export function useCanvasEngine() {
     loadFramePixels,
     duplicateFramePixels,
     deleteFramePixels,
+    deleteLayerPixels,
   } = useFrameManager();
+
+  const removeLayer = useCallback(
+    (layerId: string) => {
+      const state = useProjectStore.getState();
+      if (
+        state.layers.length <= 1 ||
+        !state.layers.some((layer) => layer.id === layerId)
+      ) {
+        return;
+      }
+
+      state.removeLayer(layerId);
+      deleteLayerPixels(layerId);
+      deleteLayerThumbnails(layerId);
+    },
+    [deleteLayerPixels],
+  );
 
   const registerLayerCanvas = useCallback(
     (layerId: string, canvas: HTMLCanvasElement | null) => {
@@ -335,7 +354,6 @@ export function useCanvasEngine() {
       const {
         layers,
         activeLayerId,
-        removeLayer,
         setActiveLayer,
       } = useProjectStore.getState();
       const upperIndex = layers.findIndex(
@@ -368,7 +386,7 @@ export function useCanvasEngine() {
       setActiveLayer(lowerLayer.id);
       syncHistoryState();
     },
-    [getLayerContext, pushUndoSnapshot, syncHistoryState],
+    [getLayerContext, pushUndoSnapshot, removeLayer, syncHistoryState],
   );
 
   const {
@@ -773,6 +791,7 @@ export function useCanvasEngine() {
     undo,
     redo,
     clearActiveLayer,
+    removeLayer,
     mergeLayerDown,
     flipSelectionHorizontal: flipSelectionHorizontalSafe,
     flipSelectionVertical: flipSelectionVerticalSafe,
