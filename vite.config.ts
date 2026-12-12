@@ -1,5 +1,6 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
+import tailwindcss from "@tailwindcss/vite";
 // @ts-expect-error type error without @types/node package
 import process from "node:process";
 const host = process.env.TAURI_DEV_HOST;
@@ -12,7 +13,7 @@ export default defineConfig(({ command }) => ({
     (process.env.GITHUB_PAGES === "true" || process.env.VITE_BASE_PATH)
       ? process.env.VITE_BASE_PATH || "/animador-ai/"
       : "./",
-  plugins: [react()],
+  plugins: [react(), tailwindcss()],
 
   // Vite options tailored for Tauri development and only applied in `tauri dev` or `tauri build`
   //

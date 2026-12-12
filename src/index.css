@@ -1,0 +1,68 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Tokens semânticos: os componentes usam bg-surface, text-fg, border-line...
+   e o tema muda apenas as variáveis abaixo. */
+@theme inline {
+  --color-app: var(--c-app);
+  --color-surface: var(--c-surface);
+  --color-surface-2: var(--c-surface-2);
+  --color-hover: var(--c-hover);
+  --color-line: var(--c-line);
+  --color-fg: var(--c-fg);
+  --color-muted: var(--c-muted);
+  --color-accent: var(--c-accent);
+  --color-accent-soft: var(--c-accent-soft);
+  --color-danger: var(--c-danger);
+  --font-sans:
+    -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui,
+    sans-serif;
+}
+
+:root {
+  color-scheme: light;
+  --c-app: #ffffff;
+  --c-surface: #f6f6f8;
+  --c-surface-2: #ffffff;
+  --c-hover: #ececf0;
+  --c-line: #dcdce1;
+  --c-fg: #1d1d1f;
+  --c-muted: #6e6e73;
+  --c-accent: #0a6cf5;
+  --c-accent-soft: #e5efff;
+  --c-danger: #e0352b;
+}
+
+.dark {
+  color-scheme: dark;
+  --c-app: #2c2c2f;
+  --c-surface: #38383c;
+  --c-surface-2: #434347;
+  --c-hover: #4b4b50;
+  --c-line: #525257;
+  --c-fg: #f2f2f5;
+  --c-muted: #a6a6ae;
+  --c-accent: #3d8bff;
+  --c-accent-soft: #263f5e;
+  --c-danger: #ff6b61;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  overflow: hidden;
+  background: var(--c-app);
+  color: var(--c-fg);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+input[type="range"] {
+  accent-color: var(--c-accent);
+}

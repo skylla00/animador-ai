@@ -1,4 +1,5 @@
 import type { useCanvasEngine } from "./useCanvasEngine";
+import { registerLiveLayerCanvas } from "../animating/frameThumbnails";
 import { useBrushStore } from "../../stores/useBrushStore";
 import { useProjectStore } from "../../stores/useProjectStore";
 
@@ -24,19 +25,11 @@ export default function DrawingCanvas({ engine }: DrawingCanvasProps) {
   const isPlaying = useProjectStore((state) => state.isPlaying);
 
   return (
+    // O container mede o espaço livre; o papel se ajusta a ele (cqw/cqh),
+    // então as barras retráteis liberam a tela inteira sem números fixos.
     <section
-      className="flex min-h-0 flex-1 items-center justify-center overflow-hidden p-4"
       aria-label="Área de desenho"
-      style={{
-        display: "flex",
-        minWidth: 0,
-        minHeight: 0,
-        flex: 1,
-        alignItems: "center",
-        justifyContent: "center",
-        overflow: "hidden",
-        padding: 16,
-      }}
+      className="flex min-h-0 min-w-0 flex-1 items-center justify-center overflow-hidden p-4 [container-type:size]"
     >
       <div
         ref={wrapperRef}
@@ -46,17 +39,14 @@ export default function DrawingCanvas({ engine }: DrawingCanvasProps) {
         onPointerCancel={handlePointerCancel}
         onWheel={handleWheel}
         onContextMenu={(event) => event.preventDefault()}
+        className="relative touch-none bg-white shadow-xl ring-1 ring-black/10"
         style={{
-          position: "relative",
-          width: `min(100%, calc((100dvh - 120px) * ${canvasWidth} / ${canvasHeight}))`,
-          maxHeight: "calc(100dvh - 120px)",
+          width: `min(100cqw, calc(100cqh * ${canvasWidth} / ${canvasHeight}))`,
+          maxHeight: "100cqh",
           aspectRatio: `${canvasWidth} / ${canvasHeight}`,
           transformOrigin: "0 0",
           transform: "translate(0px, 0px) scale(1)",
           cursor: isHandActive ? "grab" : "crosshair",
-          background: "#ffffff",
-          boxShadow: "0 12px 36px rgb(0 0 0 / 24%)",
-          touchAction: "none",
         }}
       >
         <canvas
@@ -64,31 +54,24 @@ export default function DrawingCanvas({ engine }: DrawingCanvasProps) {
           width={canvasWidth}
           height={canvasHeight}
           aria-hidden="true"
-          style={{
-            position: "absolute",
-            inset: 0,
-            display: onionSkinEnabled && !isPlaying ? "block" : "none",
-            width: "100%",
-            height: "100%",
-            pointerEvents: "none",
-          }}
+          className={`pointer-events-none absolute inset-0 h-full w-full ${
+            onionSkinEnabled && !isPlaying ? "block" : "hidden"
+          }`}
         />
         {layers.map((layer) => (
-          <div key={layer.id} style={{ display: "contents" }}>
+          <div key={layer.id} className="contents">
             <canvas
-              ref={(canvas) => registerLayerCanvas(layer.id, canvas)}
+              ref={(canvas) => {
+                registerLayerCanvas(layer.id, canvas);
+                registerLiveLayerCanvas(layer.id, canvas);
+              }}
               width={canvasWidth}
               height={canvasHeight}
               aria-label={`${layer.name}, ${canvasWidth} por ${canvasHeight}`}
-              style={{
-                position: "absolute",
-                inset: 0,
-                display: layer.visible ? "block" : "none",
-                opacity: layer.opacity,
-                width: "100%",
-                height: "100%",
-                pointerEvents: "none",
-              }}
+              className={`pointer-events-none absolute inset-0 h-full w-full ${
+                layer.visible ? "block" : "hidden"
+              }`}
+              style={{ opacity: layer.opacity }}
             />
           </div>
         ))}
