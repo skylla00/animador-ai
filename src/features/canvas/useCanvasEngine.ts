@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { PointerEvent as ReactPointerEvent } from "react";
 import { useBrushStore } from "../../stores/useBrushStore";
 import { useProjectStore } from "../../stores/useProjectStore";
+import { deleteLayerThumbnails } from "../animating/frameThumbnails";
 import { useFrameManager } from "../animating/useFrameManager";
 import { renderOnionSkin } from "../animating/onionSkin";
 import type { OnionSkinLayerImage } from "../animating/onionSkin";
@@ -365,6 +366,7 @@ export function useCanvasEngine() {
       lower.context.restore();
 
       removeLayer(upperLayer.id);
+      deleteLayerThumbnails(upperLayer.id);
       setActiveLayer(lowerLayer.id);
       syncHistoryState();
     },
