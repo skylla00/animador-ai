@@ -70,7 +70,10 @@ export default function TopToolbar({ engine }: TopToolbarProps) {
       />
       <HandTool engine={engine} />
       <Divider />
-      <LayersTool mergeLayerDown={engine.mergeLayerDown} />
+      <LayersTool
+        mergeLayerDown={engine.mergeLayerDown}
+        onRemoveLayer={engine.removeLayer}
+      />
 
       <div className="ml-auto flex items-center gap-0.5">
         <ToolButton

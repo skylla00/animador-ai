@@ -32,7 +32,25 @@ export function useCanvasEngine() {
     loadFramePixels,
     duplicateFramePixels,
     deleteFramePixels,
+    deleteLayerPixels,
   } = useFrameManager();
+
+  const removeLayer = useCallback(
+    (layerId: string) => {
+      const state = useProjectStore.getState();
+      if (
+        state.layers.length <= 1 ||
+        !state.layers.some((layer) => layer.id === layerId)
+      ) {
+        return;
+      }
+
+      state.removeLayer(layerId);
+      deleteLayerPixels(layerId);
+      deleteLayerThumbnails(layerId);
+    },
+    [deleteLayerPixels],
+  );
 
   const registerLayerCanvas = useCallback(
     (layerId: string, canvas: HTMLCanvasElement | null) => {
@@ -336,7 +354,6 @@ export function useCanvasEngine() {
       const {
         layers,
         activeLayerId,
-        removeLayer,
         setActiveLayer,
       } = useProjectStore.getState();
       const upperIndex = layers.findIndex(
@@ -366,11 +383,10 @@ export function useCanvasEngine() {
       lower.context.restore();
 
       removeLayer(upperLayer.id);
-      deleteLayerThumbnails(upperLayer.id);
       setActiveLayer(lowerLayer.id);
       syncHistoryState();
     },
-    [getLayerContext, pushUndoSnapshot, syncHistoryState],
+    [getLayerContext, pushUndoSnapshot, removeLayer, syncHistoryState],
   );
 
   const {
@@ -775,6 +791,7 @@ export function useCanvasEngine() {
     undo,
     redo,
     clearActiveLayer,
+    removeLayer,
     mergeLayerDown,
     flipSelectionHorizontal: flipSelectionHorizontalSafe,
     flipSelectionVertical: flipSelectionVerticalSafe,
