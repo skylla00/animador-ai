@@ -1,8 +1,28 @@
 import type { ReactNode } from "react";
+import { motion } from "motion/react";
+import {
+  Blend,
+  Layers,
+  PaintBucket,
+  PenLine,
+  Pencil,
+  RotateCcw,
+  Wind,
+} from "lucide-react";
 import Popover from "../../../components/ui/Popover";
 import ToolButton from "../../../components/ui/ToolButton";
 import { BRUSH_PRESETS } from "../../canvas/brushes";
+import type { BrushId, BrushPreset } from "../../canvas/brushes";
 import { useBrushStore } from "../../../stores/useBrushStore";
+
+const brushIcons = {
+  sketch: Pencil,
+  lineart: PenLine,
+  fill: PaintBucket,
+  "cel-shade": Layers,
+  "soft-shade": Blend,
+  airbrush: Wind,
+};
 
 interface BrushToolProps {
   tool: "brush" | "eraser";
@@ -21,6 +41,21 @@ export default function BrushTool({ tool, label, icon }: BrushToolProps) {
   const setSize = useBrushStore((state) =>
     tool === "brush" ? state.setBrushSize : state.setEraserSize,
   );
+  const opacity = useBrushStore((state) =>
+    tool === "brush" ? state.brushOpacities[state.activeBrushId] : 100,
+  );
+  const setOpacity = useBrushStore((state) => state.setBrushOpacity);
+  const stabilization = useBrushStore((state) =>
+    tool === "brush" ? state.brushStabilizations[state.activeBrushId] : 0,
+  );
+  const setStabilization = useBrushStore(
+    (state) => state.setBrushStabilization,
+  );
+  const resetBrush = useBrushStore((state) => state.resetBrush);
+  const color = useBrushStore((state) => state.color);
+  const activePreset = BRUSH_PRESETS.find(
+    (preset) => preset.id === activeBrushId,
+  );
 
   return (
     <Popover
@@ -34,49 +69,245 @@ export default function BrushTool({ tool, label, icon }: BrushToolProps) {
         />
       }
     >
-      <div className="grid w-60 gap-3">
-        <label className="grid grid-cols-[auto_1fr_2rem] items-center gap-3 whitespace-nowrap">
-          <span className="text-muted">Tamanho</span>
-          <input
-            type="range"
+      <div
+        role="dialog"
+        aria-label={tool === "brush" ? "Configurações de pincel" : "Configurações da borracha"}
+        className={`grid gap-3 ${tool === "brush" ? "w-[280px]" : "w-60"}`}
+      >
+        {tool === "brush" && activePreset && (
+          <>
+            <header className="flex items-center justify-between">
+              <div className="min-w-0">
+                <h2 className="text-xs font-semibold">Pincéis</h2>
+                <p className="truncate text-[10px] text-muted">
+                  {activePreset.name}
+                </p>
+              </div>
+              <button
+                type="button"
+                aria-label={`Redefinir ajustes de ${activePreset.name}`}
+                title="Redefinir ajustes do pincel"
+                onClick={resetBrush}
+                className="flex size-7 items-center justify-center rounded-md border border-line text-muted transition-colors hover:bg-hover hover:text-fg focus-visible:outline-2 focus-visible:outline-accent"
+              >
+                <RotateCcw size={14} strokeWidth={1.8} />
+              </button>
+            </header>
+
+            <div
+              aria-label={`Prévia do traço de ${activePreset.name}`}
+              className="overflow-hidden rounded-lg border border-line p-2"
+              style={{
+                backgroundColor: "var(--c-surface-2)",
+                backgroundImage:
+                  "linear-gradient(45deg, color-mix(in srgb, var(--c-line) 28%, transparent) 25%, transparent 25%, transparent 75%, color-mix(in srgb, var(--c-line) 28%, transparent) 75%), linear-gradient(45deg, color-mix(in srgb, var(--c-line) 28%, transparent) 25%, transparent 25%, transparent 75%, color-mix(in srgb, var(--c-line) 28%, transparent) 75%)",
+                backgroundPosition: "0 0, 6px 6px",
+                backgroundSize: "12px 12px",
+              }}
+            >
+              <svg
+                viewBox="0 0 240 52"
+                role="img"
+                aria-label={`Traço curvo em ${color} com tamanho ${size} px e opacidade ${Math.round(opacity)}%`}
+                className="block h-12 w-full"
+                preserveAspectRatio="none"
+              >
+                <defs>
+                  <filter id="brush-preview-softness" x="-20%" y="-50%" width="140%" height="200%">
+                    <feGaussianBlur
+                      stdDeviation={
+                        activePreset.type === "soft"
+                          ? Math.max(0.35, (1 - activePreset.softness) * 2.2)
+                          : 0
+                      }
+                    />
+                  </filter>
+                </defs>
+                {activePreset.type === "soft" && (
+                  <path
+                    d="M 8 38 C 45 38, 48 10, 82 12 S 122 42, 154 36 S 194 8, 232 14"
+                    fill="none"
+                    stroke={color}
+                    strokeWidth={Math.min(18, Math.max(4, size * 0.23))}
+                    strokeLinecap="round"
+                    opacity={Math.min(0.4, opacity / 250)}
+                    filter="url(#brush-preview-softness)"
+                  />
+                )}
+                <path
+                  d="M 8 38 C 45 38, 48 10, 82 12 S 122 42, 154 36 S 194 8, 232 14"
+                  fill="none"
+                  stroke={color}
+                  strokeWidth={Math.min(16, Math.max(1.5, size * 0.2))}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  opacity={opacity / 100}
+                />
+              </svg>
+            </div>
+          </>
+        )}
+
+        <div className="grid gap-2">
+          <BrushSlider
+            label="Tamanho"
+            value={size}
             min={1}
             max={64}
-            step={1}
-            value={size}
-            aria-label={`Espessura de ${label.toLowerCase()}`}
-            onChange={(event) => setSize(Number(event.currentTarget.value))}
+            unit="px"
+            ariaLabel={`Espessura de ${label.toLowerCase()}`}
+            onChange={setSize}
           />
-          <output className="text-right tabular-nums">{size}</output>
-        </label>
+          {tool === "brush" && (
+            <>
+              <BrushSlider
+                label="Opacidade"
+                value={opacity}
+                min={0}
+                max={100}
+                unit="%"
+                ariaLabel="Opacidade do pincel"
+                onChange={setOpacity}
+              />
+              <BrushSlider
+                label="Suavização"
+                value={stabilization}
+                min={0}
+                max={100}
+                unit="%"
+                ariaLabel="Estabilização / suavização do traço"
+                onChange={setStabilization}
+              />
+            </>
+          )}
+        </div>
+
         {tool === "brush" && (
-          <div
-            aria-label="Pincéis"
-            className="grid gap-1 border-t border-line pt-3"
-          >
-            {BRUSH_PRESETS.map((preset) => {
-              const isBrushActive = activeBrushId === preset.id;
-              return (
-                <button
-                  key={preset.id}
-                  type="button"
-                  aria-pressed={isBrushActive}
-                  onClick={() => {
-                    setActiveBrush(preset.id);
-                    setActiveTool("brush");
-                  }}
-                  className={`rounded-lg px-2.5 py-1.5 text-left transition-colors ${
-                    isBrushActive
-                      ? "bg-accent-soft font-medium text-accent"
-                      : "hover:bg-hover"
-                  }`}
-                >
-                  {preset.name}
-                </button>
-              );
-            })}
+          <div aria-label="Pincéis" className="grid gap-1 border-t border-line pt-2">
+            {BRUSH_PRESETS.map((preset) => (
+              <BrushPresetButton
+                key={preset.id}
+                preset={preset}
+                active={activeBrushId === preset.id}
+                color={color}
+                onSelect={(id) => {
+                  setActiveBrush(id);
+                  setActiveTool("brush");
+                }}
+              />
+            ))}
           </div>
         )}
       </div>
     </Popover>
+  );
+}
+
+function BrushSlider({
+  label,
+  value,
+  min,
+  max,
+  unit,
+  ariaLabel,
+  onChange,
+}: {
+  label: string;
+  value: number;
+  min: number;
+  max: number;
+  unit: string;
+  ariaLabel: string;
+  onChange: (value: number) => void;
+}) {
+  return (
+    <label className="grid grid-cols-[76px_1fr_38px] items-center gap-2">
+      <span className="text-[11px] text-muted">{label}</span>
+      <input
+        type="range"
+        min={min}
+        max={max}
+        step={1}
+        value={value}
+        aria-label={ariaLabel}
+        className="color-range"
+        onChange={(event) => onChange(Number(event.currentTarget.value))}
+      />
+      <output className="text-right font-mono text-[10px] tabular-nums text-muted">
+        {Math.round(value)}{unit}
+      </output>
+    </label>
+  );
+}
+
+function BrushPresetButton({
+  preset,
+  active,
+  color,
+  onSelect,
+}: {
+  preset: BrushPreset;
+  active: boolean;
+  color: string;
+  onSelect: (id: BrushId) => void;
+}) {
+  const Icon = brushIcons[preset.id as BrushId];
+  const sampleWidth = Math.min(7, Math.max(2, preset.size / 8));
+
+  return (
+    <motion.button
+      type="button"
+      aria-pressed={active}
+      onClick={() => onSelect(preset.id as BrushId)}
+      whileHover={{ x: 2 }}
+      whileTap={{ scale: 0.98 }}
+      transition={{ duration: 0.12 }}
+      className={`flex w-full items-center gap-2 rounded-lg border px-2 py-1.5 text-left text-[11px] transition-colors ${
+        active
+          ? "border-accent/30 bg-accent-soft font-medium text-accent"
+          : "border-transparent text-fg hover:bg-hover"
+      }`}
+    >
+      <Icon
+        size={14}
+        strokeWidth={1.7}
+        aria-hidden="true"
+        className={active ? "text-accent" : "text-muted"}
+      />
+      <span className="min-w-0 flex-1 truncate">{preset.name}</span>
+      <svg
+        viewBox="0 0 38 14"
+        aria-hidden="true"
+        className="h-3.5 w-[38px] shrink-0"
+      >
+        <defs>
+          <linearGradient id={`brush-sample-${preset.id}`}>
+            <stop
+              offset="0%"
+              stopColor={color}
+              stopOpacity={preset.type === "soft" ? 0.08 : 0.75}
+            />
+            <stop offset="50%" stopColor={color} stopOpacity={preset.opacity} />
+            <stop
+              offset="100%"
+              stopColor={color}
+              stopOpacity={preset.type === "soft" ? 0.08 : 0.75}
+            />
+          </linearGradient>
+        </defs>
+        <path
+          d={
+            preset.id === "sketch"
+              ? "M 2 10 Q 10 2, 18 7 T 36 4"
+              : "M 2 8 C 10 2, 20 12, 36 5"
+          }
+          fill="none"
+          stroke={`url(#brush-sample-${preset.id})`}
+          strokeWidth={sampleWidth}
+          strokeLinecap="round"
+          strokeDasharray={preset.id === "sketch" ? "2 1" : undefined}
+        />
+      </svg>
+    </motion.button>
   );
 }
