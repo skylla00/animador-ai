@@ -21,6 +21,8 @@ interface BrushState {
   fillTolerance: number;
   brushSize: number;
   brushSizes: Record<BrushId, number>;
+  brushOpacities: Record<BrushId, number>;
+  brushStabilizations: Record<BrushId, number>;
   eraserSize: number;
   setActiveTool: (activeTool: ToolType) => void;
   setSelectionMode: (mode: SelectionMode) => void;
@@ -29,11 +31,20 @@ interface BrushState {
   addRecentColor: (color: string) => void;
   setFillTolerance: (val: number) => void;
   setBrushSize: (brushSize: number) => void;
+  setBrushOpacity: (opacity: number) => void;
+  setBrushStabilization: (stabilization: number) => void;
+  resetBrush: () => void;
   setEraserSize: (eraserSize: number) => void;
 }
 
 const initialBrushSizes = Object.fromEntries(
   BRUSH_PRESETS.map((preset) => [preset.id, preset.size]),
+) as Record<BrushId, number>;
+const initialBrushOpacities = Object.fromEntries(
+  BRUSH_PRESETS.map((preset) => [preset.id, preset.opacity * 100]),
+) as Record<BrushId, number>;
+const initialBrushStabilizations = Object.fromEntries(
+  BRUSH_PRESETS.map((preset) => [preset.id, preset.stabilization * 100]),
 ) as Record<BrushId, number>;
 
 export const useBrushStore = create<BrushState>((set) => ({
@@ -45,6 +56,8 @@ export const useBrushStore = create<BrushState>((set) => ({
   fillTolerance: 32,
   brushSize: initialBrushSizes.lineart,
   brushSizes: initialBrushSizes,
+  brushOpacities: initialBrushOpacities,
+  brushStabilizations: initialBrushStabilizations,
   eraserSize: 28,
   setActiveTool: (activeTool) => set({ activeTool }),
   setSelectionMode: (selectionMode) => set({ selectionMode }),
@@ -74,5 +87,41 @@ export const useBrushStore = create<BrushState>((set) => ({
       brushSize,
       brushSizes: { ...state.brushSizes, [state.activeBrushId]: brushSize },
     })),
+  setBrushOpacity: (opacity) =>
+    set((state) => ({
+      brushOpacities: {
+        ...state.brushOpacities,
+        [state.activeBrushId]: opacity,
+      },
+    })),
+  setBrushStabilization: (stabilization) =>
+    set((state) => ({
+      brushStabilizations: {
+        ...state.brushStabilizations,
+        [state.activeBrushId]: stabilization,
+      },
+    })),
+  resetBrush: () =>
+    set((state) => {
+      const preset = BRUSH_PRESETS.find(
+        ({ id }) => id === state.activeBrushId,
+      );
+      if (!preset) {
+        throw new Error(`Pincel desconhecido: ${state.activeBrushId}`);
+      }
+
+      return {
+        brushSize: preset.size,
+        brushSizes: { ...state.brushSizes, [preset.id]: preset.size },
+        brushOpacities: {
+          ...state.brushOpacities,
+          [preset.id]: preset.opacity * 100,
+        },
+        brushStabilizations: {
+          ...state.brushStabilizations,
+          [preset.id]: preset.stabilization * 100,
+        },
+      };
+    }),
   setEraserSize: (eraserSize) => set({ eraserSize }),
 }));

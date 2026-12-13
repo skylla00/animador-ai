@@ -230,8 +230,14 @@ export function useDrawingTool({
     strokeSnapshotRef.current = snapshot;
     strokeLayerIdRef.current = activeLayerId;
     contextRef.current = layer.context;
-    const { color, brushSize, eraserSize, activeBrushId } =
-      useBrushStore.getState();
+    const {
+      color,
+      brushSize,
+      eraserSize,
+      activeBrushId,
+      brushOpacities,
+      brushStabilizations,
+    } = useBrushStore.getState();
     layer.context.globalCompositeOperation =
       activeTool === "eraser"
         ? "destination-out"
@@ -258,7 +264,12 @@ export function useDrawingTool({
       if (!selectedPreset) {
         throw new Error(`Pincel desconhecido: ${activeBrushId}`);
       }
-      const preset = { ...selectedPreset, size: brushSize };
+      const preset = {
+        ...selectedPreset,
+        size: brushSize,
+        opacity: brushOpacities[activeBrushId] / 100,
+        stabilization: brushStabilizations[activeBrushId] / 100,
+      };
       brushStrokeRef.current = { preset, color, alphaLock };
       fillPointsRef.current =
         preset.id === "fill" ? [{ x: point.x, y: point.y }] : [];
