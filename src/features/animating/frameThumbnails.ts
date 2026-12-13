@@ -1,6 +1,12 @@
 import type { Layer } from "../../stores/useProjectStore";
 
 export const THUMBNAIL_WIDTH = 512;
+export const LAYER_THUMBNAIL_WIDTH = 64;
+export const LAYER_CANVAS_UPDATED_EVENT = "layer-canvas-updated";
+
+export function notifyLayerCanvasUpdated() {
+  window.dispatchEvent(new Event(LAYER_CANVAS_UPDATED_EVENT));
+}
 
 type LayerCanvases = ReadonlyMap<string, HTMLCanvasElement>;
 
@@ -11,6 +17,7 @@ const layerThumbnails = new Map<
 >();
 // Canvases "ao vivo" do quadro ativo (registrados pelo DrawingCanvas).
 const liveLayerCanvases = new Map<string, HTMLCanvasElement>();
+let layerThumbnailCanvas: HTMLCanvasElement | null = null;
 
 export function registerLiveLayerCanvas(
   layerId: string,
@@ -21,6 +28,45 @@ export function registerLiveLayerCanvas(
   } else {
     liveLayerCanvases.delete(layerId);
   }
+}
+
+export function captureLiveLayerThumbnails(
+  layers: readonly Layer[],
+): Record<string, string> {
+  const firstSource = layers
+    .map(({ id }) => liveLayerCanvases.get(id))
+    .find((canvas) => canvas !== undefined);
+  if (!firstSource) return {};
+
+  if (!layerThumbnailCanvas) {
+    layerThumbnailCanvas = firstSource.ownerDocument.createElement("canvas");
+    layerThumbnailCanvas.width = LAYER_THUMBNAIL_WIDTH;
+  }
+
+  const context = layerThumbnailCanvas.getContext("2d");
+  if (!context) {
+    throw new Error("Não foi possível obter o contexto 2D da miniatura da camada.");
+  }
+
+  const thumbnails: Record<string, string> = {};
+  for (const layer of layers) {
+    const source = liveLayerCanvases.get(layer.id);
+    if (!source) continue;
+
+    const height = Math.max(
+      1,
+      Math.round((LAYER_THUMBNAIL_WIDTH * source.height) / source.width),
+    );
+    if (layerThumbnailCanvas.height !== height) {
+      layerThumbnailCanvas.height = height;
+    }
+    context.clearRect(0, 0, LAYER_THUMBNAIL_WIDTH, height);
+    context.imageSmoothingQuality = "high";
+    context.drawImage(source, 0, 0, LAYER_THUMBNAIL_WIDTH, height);
+    thumbnails[layer.id] = layerThumbnailCanvas.toDataURL("image/png");
+  }
+
+  return thumbnails;
 }
 
 export function captureFrameThumbnail(

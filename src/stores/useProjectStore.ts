@@ -26,6 +26,7 @@ interface ProjectState {
   setCanvasSize: (width: number, height: number) => void;
   addLayer: () => void;
   removeLayer: (id: string) => void;
+  setLayerName: (id: string, name: string) => void;
   setActiveLayer: (id: string) => void;
   toggleLayerVisibility: (id: string) => void;
   setLayerOpacity: (layerId: string, opacity: number) => void;
@@ -106,6 +107,19 @@ export const useProjectStore = create<ProjectState>((set) => ({
           state.activeLayerId === id
             ? layers[Math.max(0, removedIndex - 1)].id
             : state.activeLayerId,
+      };
+    }),
+  setLayerName: (id, name) =>
+    set((state) => {
+      const trimmedName = name.trim();
+      if (!trimmedName || !state.layers.some((layer) => layer.id === id)) {
+        return state;
+      }
+
+      return {
+        layers: state.layers.map((layer) =>
+          layer.id === id ? { ...layer, name: trimmedName } : layer,
+        ),
       };
     }),
   setActiveLayer: (id) =>
