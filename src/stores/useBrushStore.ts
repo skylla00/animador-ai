@@ -17,6 +17,7 @@ interface BrushState {
   selectionMode: SelectionMode;
   activeBrushId: BrushId;
   color: string;
+  recentColors: string[];
   fillTolerance: number;
   brushSize: number;
   brushSizes: Record<BrushId, number>;
@@ -25,6 +26,7 @@ interface BrushState {
   setSelectionMode: (mode: SelectionMode) => void;
   setActiveBrush: (id: BrushId) => void;
   setColor: (color: string) => void;
+  addRecentColor: (color: string) => void;
   setFillTolerance: (val: number) => void;
   setBrushSize: (brushSize: number) => void;
   setEraserSize: (eraserSize: number) => void;
@@ -39,6 +41,7 @@ export const useBrushStore = create<BrushState>((set) => ({
   selectionMode: "rect",
   activeBrushId: "lineart",
   color: "#000000",
+  recentColors: [],
   fillTolerance: 32,
   brushSize: initialBrushSizes.lineart,
   brushSizes: initialBrushSizes,
@@ -56,6 +59,15 @@ export const useBrushStore = create<BrushState>((set) => ({
           : state.brushSizes,
     })),
   setColor: (color) => set({ color }),
+  addRecentColor: (color) =>
+    set((state) => ({
+      recentColors: [
+        color,
+        ...state.recentColors.filter(
+          (recentColor) => recentColor.toUpperCase() !== color.toUpperCase(),
+        ),
+      ].slice(0, 8),
+    })),
   setFillTolerance: (fillTolerance) => set({ fillTolerance }),
   setBrushSize: (brushSize) =>
     set((state) => ({

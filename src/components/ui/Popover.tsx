@@ -7,10 +7,11 @@ interface PopoverProps {
   id: string;
   trigger: ReactNode;
   children: ReactNode;
+  onClose?: () => void;
 }
 
 /** Abre ao passar o mouse e fixa ao clicar (mesma lógica do HoverPopover antigo). */
-export default function Popover({ id, trigger, children }: PopoverProps) {
+export default function Popover({ id, trigger, children, onClose }: PopoverProps) {
   const [isHovered, setIsHovered] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const pinnedPopoverId = useWorkspaceStore((state) => state.pinnedPopoverId);
@@ -22,6 +23,12 @@ export default function Popover({ id, trigger, children }: PopoverProps) {
   );
   const isPinned = pinnedPopoverId === id;
   const isVisible = isPinned || (isHovered && pinnedPopoverId === null);
+  const wasVisibleRef = useRef(false);
+
+  useEffect(() => {
+    if (wasVisibleRef.current && !isVisible) onClose?.();
+    wasVisibleRef.current = isVisible;
+  }, [isVisible, onClose]);
 
   useEffect(() => {
     if (!isPinned) return;
@@ -66,13 +73,13 @@ export default function Popover({ id, trigger, children }: PopoverProps) {
       <AnimatePresence>
         {isVisible && (
           <motion.div
-            initial={{ opacity: 0, y: -6 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -6 }}
+            initial={{ opacity: 0, y: -6, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -6, scale: 0.98 }}
             transition={{ duration: 0.14, ease: "easeOut" }}
             className="absolute left-0 top-full z-[1000] pt-2"
           >
-            <div className="rounded-xl border border-line bg-surface p-3 text-sm text-fg shadow-xl">
+            <div className="origin-top-left rounded-xl border border-line bg-surface p-3 text-sm text-fg shadow-xl">
               {children}
             </div>
           </motion.div>

@@ -66,3 +66,31 @@ body {
 input[type="range"] {
   accent-color: var(--c-accent);
 }
+
+.color-range {
+  appearance: none;
+  height: 10px;
+  margin: 0;
+  border: 1px solid var(--c-line);
+  border-radius: 9999px;
+  cursor: pointer;
+}
+
+.color-range::-webkit-slider-thumb {
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--c-surface);
+  border-radius: 50%;
+  background: var(--c-fg);
+  box-shadow: 0 0 0 1px var(--c-line);
+}
+
+.color-range::-moz-range-thumb {
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--c-surface);
+  border-radius: 50%;
+  background: var(--c-fg);
+  box-shadow: 0 0 0 1px var(--c-line);
+}
