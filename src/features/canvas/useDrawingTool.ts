@@ -8,17 +8,19 @@ import { useBrushStore } from "../../stores/useBrushStore";
 import { useProjectStore } from "../../stores/useProjectStore";
 import {
   BRUSH_PRESETS,
+  drawEraserDot,
+  drawEraserSegment,
   drawBrushDot,
   drawBrushSegment,
   drawFillPolygon,
   floodFill,
-  getPressureResponse,
 } from "./brushes";
 import type { BrushPreset } from "./brushes";
 import type { CanvasPoint } from "./types";
 
 type DrawingPoint = CanvasPoint & { pressure: number };
 type StrokeBounds = { x: number; y: number; width: number; height: number };
+type EraserStroke = { size: number; hardness: number; opacity: number };
 type LayerContextGetter = (
   layerId: string,
 ) => { canvas: HTMLCanvasElement; context: CanvasRenderingContext2D } | null;
@@ -42,9 +44,6 @@ const getPressure = (event: ReactPointerEvent<HTMLDivElement>) => {
   if (event.pointerType === "mouse") return 1;
   return event.pressure > 0 ? event.pressure : 0.5;
 };
-
-const getEraserWidth = (size: number, pressure: number) =>
-  size * (0.8 + 0.2 * getPressureResponse(pressure));
 
 const getStrokeBounds = (
   points: readonly CanvasPoint[],
@@ -117,6 +116,7 @@ export function useDrawingTool({
     color: string;
     alphaLock: boolean;
   } | null>(null);
+  const eraserStrokeRef = useRef<EraserStroke | null>(null);
   const strokeBufferRef = useRef<HTMLCanvasElement | null>(null);
   const contextRef = useRef<CanvasRenderingContext2D | null>(null);
   const strokeContextRef = useRef<CanvasRenderingContext2D | null>(null);
@@ -234,19 +234,18 @@ export function useDrawingTool({
       color,
       brushSize,
       eraserSize,
+      eraserHardness,
+      eraserOpacity,
       activeBrushId,
       brushOpacities,
       brushStabilizations,
     } = useBrushStore.getState();
-    layer.context.globalCompositeOperation =
-      activeTool === "eraser"
-        ? "destination-out"
-        : alphaLock
-          ? "source-atop"
-          : "source-over";
+    layer.context.globalCompositeOperation = alphaLock
+      ? "source-atop"
+      : "source-over";
     layer.context.strokeStyle = color;
     layer.context.fillStyle = color;
-    layer.context.lineWidth = activeTool === "eraser" ? eraserSize : brushSize;
+    layer.context.lineWidth = brushSize;
     layer.context.lineCap = "round";
     layer.context.lineJoin = "round";
 
@@ -254,10 +253,8 @@ export function useDrawingTool({
       ...getCanvasPoint(event),
       pressure: getPressure(event),
     };
-    if (activeTool === "eraser" && event.pointerType === "pen") {
-      layer.context.lineWidth = getEraserWidth(eraserSize, point.pressure);
-    }
     if (activeTool === "brush") {
+      eraserStrokeRef.current = null;
       const selectedPreset = BRUSH_PRESETS.find(
         ({ id }) => id === activeBrushId,
       );
@@ -310,7 +307,49 @@ export function useDrawingTool({
         preset.opacity,
         alphaLock ? "source-atop" : "source-over",
       );
+    } else if (activeTool === "eraser") {
+      brushStrokeRef.current = null;
+      eraserStrokeRef.current = {
+        size: eraserSize,
+        hardness: eraserHardness,
+        opacity: eraserOpacity / 100,
+      };
+      let strokeBuffer = strokeBufferRef.current;
+      if (!strokeBuffer) {
+        strokeBuffer = layer.canvas.ownerDocument.createElement("canvas");
+        strokeBufferRef.current = strokeBuffer;
+      }
+      if (
+        strokeBuffer.width !== layer.canvas.width ||
+        strokeBuffer.height !== layer.canvas.height
+      ) {
+        strokeBuffer.width = layer.canvas.width;
+        strokeBuffer.height = layer.canvas.height;
+      }
+      const strokeContext = strokeBuffer.getContext("2d");
+      if (!strokeContext) {
+        throw new Error("Não foi possível obter o contexto do traço temporário.");
+      }
+      strokeContextRef.current = strokeContext;
+      strokeContext.clearRect(0, 0, strokeBuffer.width, strokeBuffer.height);
+      drawEraserDot(strokeContext, point, eraserSize, eraserHardness);
+      const bounds = getStrokeBounds(
+        [point],
+        eraserSize / 2 + 1,
+        layer.canvas.width,
+        layer.canvas.height,
+      );
+      renderStrokePreview(
+        layer.context,
+        snapshot,
+        strokeContext,
+        bounds,
+        eraserOpacity / 100,
+        "destination-out",
+      );
     } else {
+      eraserStrokeRef.current = null;
+      strokeContextRef.current = null;
       brushStrokeRef.current = null;
       strokeContextRef.current = null;
       layer.context.beginPath();
@@ -332,6 +371,7 @@ export function useDrawingTool({
       pressure: getPressure(event),
     };
     const brushStroke = brushStrokeRef.current;
+    const eraserStroke = eraserStrokeRef.current;
     if (brushStroke) {
       const smoothing = brushStroke.preset.stabilization;
       point.x =
@@ -396,16 +436,34 @@ export function useDrawingTool({
           brushStroke.alphaLock ? "source-atop" : "source-over",
         );
       }
-    } else {
-      if (
-        event.pointerType === "pen" &&
-        context.globalCompositeOperation === "destination-out"
-      ) {
-        context.lineWidth = getEraserWidth(
-          useBrushStore.getState().eraserSize,
-          point.pressure,
-        );
+    } else if (eraserStroke) {
+      const strokeContext = strokeContextRef.current;
+      const snapshot = strokeSnapshotRef.current;
+      if (!strokeContext || !snapshot) {
+        throw new Error("O buffer do traço não está disponível.");
       }
+      drawEraserSegment(
+        strokeContext,
+        previousPoint,
+        point,
+        eraserStroke.size,
+        eraserStroke.hardness,
+      );
+      const bounds = getStrokeBounds(
+        [previousPoint, point],
+        eraserStroke.size / 2 + 1,
+        context.canvas.width,
+        context.canvas.height,
+      );
+      renderStrokePreview(
+        context,
+        snapshot,
+        strokeContext,
+        bounds,
+        eraserStroke.opacity,
+        "destination-out",
+      );
+    } else {
       context.beginPath();
       context.moveTo(previousPoint.x, previousPoint.y);
       context.lineTo(point.x, point.y);
@@ -435,6 +493,7 @@ export function useDrawingTool({
     lastPoint.current = null;
     fillPointsRef.current = [];
     brushStrokeRef.current = null;
+    eraserStrokeRef.current = null;
     contextRef.current = null;
     strokeContextRef.current = null;
     strokeSnapshotRef.current = null;
