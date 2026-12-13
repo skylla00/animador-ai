@@ -68,50 +68,63 @@ Organização estrita por domínio (*Feature-Driven Design*). Arquivos pequenos,
 ```text
 src/
 ├── components/
-│   └── ui/                      # Primitivos visuais e controles da interface
-│       ├── BrushToolButton.tsx  # Botão de seleção do pincel
-│       ├── Button.tsx           # Primitivo de botão reutilizável
-│       ├── ColorPickerButton.tsx # Seletor de cor ativa
-│       ├── FillToolButton.tsx   # Ferramenta de preenchimento
-│       ├── HandToolButton.tsx   # Ferramenta de navegação/arrasto
-│       ├── HoverPopover.tsx     # Popover acionado por interação
-│       ├── LayerPanel.tsx       # Painel de criação e gerenciamento de camadas
-│       ├── Modal.tsx            # Primitivo de janela modal
-│       ├── SelectToolButton.tsx # Ferramenta de seleção
-│       ├── Slider.tsx           # Controle deslizante reutilizável
-│       └── SurfacePanel.tsx     # Superfície visual dos painéis
+│   └── ui/
+│       ├── Button.tsx
+│       ├── MiniButton.tsx
+│       ├── Modal.tsx
+│       ├── Popover.tsx
+│       ├── Slider.tsx
+│       ├── SurfacePanel.tsx
+│       └── ToolButton.tsx
 ├── features/
-│   ├── canvas/                  # [Fase 1] Motor gráfico de alta performance (60/120fps)
-│   │   ├── DrawingCanvas.tsx    # Renderiza as camadas <canvas> e a área de desenho
-│   │   ├── brushes.ts           # Presets e matemática dos pincéis
-│   │   ├── selection.ts         # Utilitários de seleção e transformação
-│   │   ├── types.ts             # Tipos de pontos e traços do canvas
-│   │   ├── useCanvasEngine.ts   # Coordena eventos, camadas, histórico e ferramentas
-│   │   ├── useDrawingTool.ts    # Desenha traços e aplica o preenchimento
-│   │   ├── useHistory.ts        # Gerencia Undo/Redo
-│   │   ├── useSelectionTool.ts  # Gerencia seleção e recorte
-│   │   └── useViewport.ts       # Controla zoom e navegação da área de desenho
-│   ├── workspace/               # [Fases 2 & 3] Estrutura das duas barras retráteis e painéis integrados
-│   │   ├── WorkspaceLayout.tsx  # Coordena o Canvas em tela cheia + as duas barras retráteis
-│   │   ├── RetractableBar.tsx   # Componente base retrátil com slots customizáveis de botões
-│   │   └── panels/
-│   │       ├── BrushPanel.tsx       # Seleção dos 7 pincéis + sliders de ajuste fino
-│   │       ├── TimelinePanel.tsx    # Linha do tempo, reprodução (play/pause) e onion skin
-│   │       ├── LayersPanel.tsx      # Controle de camadas (Lineart vs. Pintura IA)
-│   │       └── AiAssistantPanel.tsx # Seleção de frame referência, regras e botão de colorir
-│   ├── ai-coloring/             # [Fase 4] Comunicação com provedores de IA via BYOK
-│   │   ├── apiClient.ts         # Montagem do payload (ref + lineart + prompt) e chamadas HTTP
-│   │   ├── providers.ts         # Adaptadores para APIs externas
+│   ├── ai-coloring/
+│   │   ├── apiClient.ts
+│   │   ├── providers.ts
 │   │   └── types.ts
-│   └── settings/                # [Fases 4 & 5] Configurações e gerenciamento de projetos
-│       ├── ApiKeyDialog.tsx     # Gerenciamento seguro da API Key do usuário
-│       └── StartMenuDialog.tsx  # Menu iniciar (novo projeto, recentes e configurações de canvas)
+│   ├── animating/
+│   │   ├── frameThumbnails.ts
+│   │   ├── onionSkin.ts
+│   │   └── useFrameManager.ts
+│   ├── canvas/
+│   │   ├── DrawingCanvas.tsx
+│   │   ├── brushes.ts
+│   │   ├── selection.ts
+│   │   ├── types.ts
+│   │   ├── useCanvasEngine.ts
+│   │   ├── useDrawingTool.ts
+│   │   ├── useHistory.ts
+│   │   ├── useSelectionTool.ts
+│   │   └── useViewport.ts
+│   ├── settings/
+│   │   ├── ApiKeyDialog.tsx
+│   │   └── StartMenuDialog.tsx
+│   └── workspace/
+│       ├── RetractableBar.tsx
+│       ├── WorkspaceLayout.tsx
+│       ├── panels/
+│       │   ├── AiAssistantPanel.tsx
+│       │   ├── AnimationSettings.tsx
+│       │   ├── BrushPanel.tsx
+│       │   ├── FrameCard.tsx
+│       │   ├── FrameCarousel.tsx
+│       │   ├── LayersPanel.tsx
+│       │   └── TimelinePanel.tsx
+│       └── toolbar/
+│           ├── BrushTool.tsx
+│           ├── ColorTool.tsx
+│           ├── FillTool.tsx
+│           ├── HandTool.tsx
+│           ├── LayersTool.tsx
+│           ├── SelectTool.tsx
+│           └── TopToolbar.tsx
 ├── stores/
-│   ├── useWorkspaceStore.ts     # Estado de retração das barras e ordem/troca dos botões
-│   ├── useBrushStore.ts         # Pincel ativo (1 a 7), cor, tamanho, opacidade e estabilização
-│   └── useProjectStore.ts       # Frames, estado da timeline, FPS e referência ativa
+│   ├── useBrushStore.ts
+│   ├── useLayoutStore.ts
+│   ├── useProjectStore.ts
+│   └── useWorkspaceStore.ts
 ├── lib/
-│   └── tauri-bridge.ts          # Funções tipadas para salvar projetos/preferências no backend Rust
-├── App.tsx                      # Composição raiz da interface e das ferramentas
-├── main.tsx                     # Inicialização do React e montagem da aplicação
-└── vite-env.d.ts                # Tipagens do ambiente Vite
+│   └── tauri-bridge.ts
+├── App.tsx
+├── index.css
+├── main.tsx
+└── vite-env.d.ts
