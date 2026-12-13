@@ -2,7 +2,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { PointerEvent as ReactPointerEvent } from "react";
 import { useBrushStore } from "../../stores/useBrushStore";
 import { useProjectStore } from "../../stores/useProjectStore";
-import { deleteLayerThumbnails } from "../animating/frameThumbnails";
+import {
+  deleteLayerThumbnails,
+  notifyLayerCanvasUpdated,
+} from "../animating/frameThumbnails";
 import { useFrameManager } from "../animating/useFrameManager";
 import { renderOnionSkin } from "../animating/onionSkin";
 import type { OnionSkinLayerImage } from "../animating/onionSkin";
@@ -281,6 +284,7 @@ export function useCanvasEngine() {
         layerId: previous.layerId,
         imageData: currentImage,
       });
+      notifyLayerCanvasUpdated();
       break;
     }
 
@@ -313,6 +317,7 @@ export function useCanvasEngine() {
         layerId: next.layerId,
         imageData: currentImage,
       });
+      notifyLayerCanvasUpdated();
       break;
     }
 
@@ -334,6 +339,7 @@ export function useCanvasEngine() {
     );
     layer.context.clearRect(0, 0, canvasWidth, canvasHeight);
     syncHistoryState();
+    notifyLayerCanvasUpdated();
   }, [
     canvasHeight,
     canvasWidth,
@@ -385,6 +391,7 @@ export function useCanvasEngine() {
       removeLayer(upperLayer.id);
       setActiveLayer(lowerLayer.id);
       syncHistoryState();
+      notifyLayerCanvasUpdated();
     },
     [getLayerContext, pushUndoSnapshot, removeLayer, syncHistoryState],
   );
@@ -676,6 +683,7 @@ export function useCanvasEngine() {
         if (playing) return;
         event.preventDefault();
         commitSelection();
+        notifyLayerCanvasUpdated();
         return;
       }
       if (event.key === "Escape" && hasActiveSelection()) {
@@ -690,6 +698,7 @@ export function useCanvasEngine() {
         deleteActiveSelection()
       ) {
         event.preventDefault();
+        notifyLayerCanvasUpdated();
         return;
       }
 
@@ -768,8 +777,12 @@ export function useCanvasEngine() {
 
     if (endPan()) return;
     if (useProjectStore.getState().isPlaying) return;
-    if (handleSelectionUp(event)) return;
+    if (handleSelectionUp(event)) {
+      notifyLayerCanvasUpdated();
+      return;
+    }
     drawing.handleDrawUp();
+    notifyLayerCanvasUpdated();
   };
 
   return {

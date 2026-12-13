@@ -5,13 +5,20 @@ import { useWorkspaceStore } from "../../stores/useWorkspaceStore";
 
 interface PopoverProps {
   id: string;
-  trigger: ReactNode;
+  trigger: ReactNode | ((isVisible: boolean) => ReactNode);
   children: ReactNode;
+  onOpen?: () => void;
   onClose?: () => void;
 }
 
 /** Abre ao passar o mouse e fixa ao clicar (mesma lógica do HoverPopover antigo). */
-export default function Popover({ id, trigger, children, onClose }: PopoverProps) {
+export default function Popover({
+  id,
+  trigger,
+  children,
+  onOpen,
+  onClose,
+}: PopoverProps) {
   const [isHovered, setIsHovered] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const pinnedPopoverId = useWorkspaceStore((state) => state.pinnedPopoverId);
@@ -26,9 +33,10 @@ export default function Popover({ id, trigger, children, onClose }: PopoverProps
   const wasVisibleRef = useRef(false);
 
   useEffect(() => {
+    if (!wasVisibleRef.current && isVisible) onOpen?.();
     if (wasVisibleRef.current && !isVisible) onClose?.();
     wasVisibleRef.current = isVisible;
-  }, [isVisible, onClose]);
+  }, [isVisible, onClose, onOpen]);
 
   useEffect(() => {
     if (!isPinned) return;
@@ -68,7 +76,7 @@ export default function Popover({ id, trigger, children, onClose }: PopoverProps
       className="relative inline-flex"
     >
       <div onClickCapture={() => togglePinnedPopover(id)} className="inline-flex">
-        {trigger}
+        {typeof trigger === "function" ? trigger(isVisible) : trigger}
       </div>
       <AnimatePresence>
         {isVisible && (
