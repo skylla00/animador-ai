@@ -10,6 +10,8 @@ import {
   Wind,
 } from "lucide-react";
 import Popover from "../../../components/ui/Popover";
+import Slider from "../../../components/ui/Slider";
+import SurfacePanel from "../../../components/ui/SurfacePanel";
 import ToolButton from "../../../components/ui/ToolButton";
 import { BRUSH_PRESETS } from "../../canvas/brushes";
 import type { BrushId, BrushPreset } from "../../canvas/brushes";
@@ -42,9 +44,18 @@ export default function BrushTool({ tool, label, icon }: BrushToolProps) {
     tool === "brush" ? state.setBrushSize : state.setEraserSize,
   );
   const opacity = useBrushStore((state) =>
-    tool === "brush" ? state.brushOpacities[state.activeBrushId] : 100,
+    tool === "brush"
+      ? state.brushOpacities[state.activeBrushId]
+      : state.eraserOpacity,
   );
   const setOpacity = useBrushStore((state) => state.setBrushOpacity);
+  const hardness = useBrushStore((state) =>
+    tool === "eraser" ? state.eraserHardness : 100,
+  );
+  const setEraserHardness = useBrushStore(
+    (state) => state.setEraserHardness,
+  );
+  const setEraserOpacity = useBrushStore((state) => state.setEraserOpacity);
   const stabilization = useBrushStore((state) =>
     tool === "brush" ? state.brushStabilizations[state.activeBrushId] : 0,
   );
@@ -52,6 +63,7 @@ export default function BrushTool({ tool, label, icon }: BrushToolProps) {
     (state) => state.setBrushStabilization,
   );
   const resetBrush = useBrushStore((state) => state.resetBrush);
+  const resetEraser = useBrushStore((state) => state.resetEraser);
   const color = useBrushStore((state) => state.color);
   const activePreset = BRUSH_PRESETS.find(
     (preset) => preset.id === activeBrushId,
@@ -72,8 +84,138 @@ export default function BrushTool({ tool, label, icon }: BrushToolProps) {
       <div
         role="dialog"
         aria-label={tool === "brush" ? "Configurações de pincel" : "Configurações da borracha"}
-        className={`grid gap-3 ${tool === "brush" ? "w-[280px]" : "w-60"}`}
+        className="grid w-[280px] gap-3"
       >
+        {tool === "eraser" && (
+          <>
+            <header className="flex items-center justify-between">
+              <div>
+                <h2 className="text-xs font-semibold">Borracha</h2>
+                <p className="text-[10px] text-muted">
+                  Ponta e comportamento de apagamento
+                </p>
+              </div>
+              <button
+                type="button"
+                aria-label="Restaurar padrões da borracha"
+                title="Restaurar padrões da borracha"
+                onClick={resetEraser}
+                className="flex size-7 items-center justify-center rounded-md border border-line text-muted transition-colors hover:bg-hover hover:text-fg focus-visible:outline-2 focus-visible:outline-accent"
+              >
+                <RotateCcw size={14} strokeWidth={1.8} />
+              </button>
+            </header>
+
+            <SurfacePanel
+              className="overflow-hidden p-2"
+              aria-label="Prévia da ponta da borracha"
+            >
+              <div
+                className="rounded-md"
+                style={{
+                  backgroundColor: "var(--c-surface-2)",
+                  backgroundImage:
+                    "linear-gradient(45deg, color-mix(in srgb, var(--c-line) 28%, transparent) 25%, transparent 25%, transparent 75%, color-mix(in srgb, var(--c-line) 28%, transparent) 75%), linear-gradient(45deg, color-mix(in srgb, var(--c-line) 28%, transparent) 25%, transparent 25%, transparent 75%, color-mix(in srgb, var(--c-line) 28%, transparent) 75%)",
+                  backgroundPosition: "0 0, 6px 6px",
+                  backgroundSize: "12px 12px",
+                }}
+              >
+                <svg
+                  viewBox="0 0 240 52"
+                  role="img"
+                  aria-label={`Ponta de ${size} px, dureza ${Math.round(hardness)}% e opacidade ${Math.round(opacity)}%`}
+                  className="block h-12 w-full"
+                >
+                  <defs>
+                    <radialGradient id="eraser-preview-gradient">
+                      <stop
+                        offset="0%"
+                        stopColor="var(--c-fg)"
+                        stopOpacity={opacity / 100}
+                      />
+                      {hardness > 0 && (
+                        <stop
+                          offset={`${Math.min(hardness, 99.8)}%`}
+                          stopColor="var(--c-fg)"
+                          stopOpacity={opacity / 100}
+                        />
+                      )}
+                      <stop
+                        offset="100%"
+                        stopColor="var(--c-fg)"
+                        stopOpacity="0"
+                      />
+                    </radialGradient>
+                  </defs>
+                  <circle
+                    cx="120"
+                    cy="26"
+                    r={Math.max(1, (size / 64) * 24)}
+                    fill="url(#eraser-preview-gradient)"
+                  />
+                </svg>
+              </div>
+              <p className="mt-1 text-center font-mono text-[10px] tabular-nums text-muted">
+                {Math.round(size)} px · {Math.round(hardness)}% dureza ·{" "}
+                {Math.round(opacity)}% opacidade
+              </p>
+            </SurfacePanel>
+
+            <div className="grid gap-2">
+              <Slider
+                label="Tamanho"
+                value={size}
+                min={1}
+                max={64}
+                unit="px"
+                ariaLabel="Tamanho da borracha"
+                onChange={setSize}
+              />
+              <Slider
+                label="Dureza"
+                value={hardness}
+                min={0}
+                max={100}
+                unit="%"
+                ariaLabel="Dureza da borda da borracha"
+                onChange={setEraserHardness}
+              />
+              <Slider
+                label="Opacidade"
+                value={opacity}
+                min={0}
+                max={100}
+                unit="%"
+                ariaLabel="Opacidade da borracha"
+                onChange={setEraserOpacity}
+              />
+            </div>
+
+            <div className="flex items-center gap-1 border-t border-line pt-2">
+              <span className="mr-1 text-[10px] text-muted">Tamanho</span>
+              {[
+                { label: "Fina", size: 4 },
+                { label: "Média", size: 16 },
+                { label: "Grossa", size: 40 },
+              ].map((preset) => (
+                <button
+                  key={preset.label}
+                  type="button"
+                  aria-pressed={size === preset.size}
+                  onClick={() => setSize(preset.size)}
+                  className={`rounded-md border px-2 py-1 text-[10px] transition-colors ${
+                    size === preset.size
+                      ? "border-accent/30 bg-accent-soft text-accent"
+                      : "border-line text-muted hover:bg-hover hover:text-fg"
+                  }`}
+                >
+                  {preset.label}
+                </button>
+              ))}
+            </div>
+          </>
+        )}
+
         {tool === "brush" && activePreset && (
           <>
             <header className="flex items-center justify-between">
@@ -149,18 +291,20 @@ export default function BrushTool({ tool, label, icon }: BrushToolProps) {
         )}
 
         <div className="grid gap-2">
-          <BrushSlider
-            label="Tamanho"
-            value={size}
-            min={1}
-            max={64}
-            unit="px"
-            ariaLabel={`Espessura de ${label.toLowerCase()}`}
-            onChange={setSize}
-          />
+          {tool === "brush" && (
+            <Slider
+              label="Tamanho"
+              value={size}
+              min={1}
+              max={64}
+              unit="px"
+              ariaLabel={`Espessura de ${label.toLowerCase()}`}
+              onChange={setSize}
+            />
+          )}
           {tool === "brush" && (
             <>
-              <BrushSlider
+              <Slider
                 label="Opacidade"
                 value={opacity}
                 min={0}
@@ -169,7 +313,7 @@ export default function BrushTool({ tool, label, icon }: BrushToolProps) {
                 ariaLabel="Opacidade do pincel"
                 onChange={setOpacity}
               />
-              <BrushSlider
+              <Slider
                 label="Suavização"
                 value={stabilization}
                 min={0}
@@ -200,43 +344,6 @@ export default function BrushTool({ tool, label, icon }: BrushToolProps) {
         )}
       </div>
     </Popover>
-  );
-}
-
-function BrushSlider({
-  label,
-  value,
-  min,
-  max,
-  unit,
-  ariaLabel,
-  onChange,
-}: {
-  label: string;
-  value: number;
-  min: number;
-  max: number;
-  unit: string;
-  ariaLabel: string;
-  onChange: (value: number) => void;
-}) {
-  return (
-    <label className="grid grid-cols-[76px_1fr_38px] items-center gap-2">
-      <span className="text-[11px] text-muted">{label}</span>
-      <input
-        type="range"
-        min={min}
-        max={max}
-        step={1}
-        value={value}
-        aria-label={ariaLabel}
-        className="color-range"
-        onChange={(event) => onChange(Number(event.currentTarget.value))}
-      />
-      <output className="text-right font-mono text-[10px] tabular-nums text-muted">
-        {Math.round(value)}{unit}
-      </output>
-    </label>
   );
 }
 

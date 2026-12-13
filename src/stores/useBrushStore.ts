@@ -24,6 +24,8 @@ interface BrushState {
   brushOpacities: Record<BrushId, number>;
   brushStabilizations: Record<BrushId, number>;
   eraserSize: number;
+  eraserHardness: number;
+  eraserOpacity: number;
   setActiveTool: (activeTool: ToolType) => void;
   setSelectionMode: (mode: SelectionMode) => void;
   setActiveBrush: (id: BrushId) => void;
@@ -35,7 +37,16 @@ interface BrushState {
   setBrushStabilization: (stabilization: number) => void;
   resetBrush: () => void;
   setEraserSize: (eraserSize: number) => void;
+  setEraserHardness: (hardness: number) => void;
+  setEraserOpacity: (opacity: number) => void;
+  resetEraser: () => void;
 }
+
+export const ERASER_DEFAULTS = {
+  size: 28,
+  hardness: 100,
+  opacity: 100,
+} as const;
 
 const initialBrushSizes = Object.fromEntries(
   BRUSH_PRESETS.map((preset) => [preset.id, preset.size]),
@@ -58,7 +69,9 @@ export const useBrushStore = create<BrushState>((set) => ({
   brushSizes: initialBrushSizes,
   brushOpacities: initialBrushOpacities,
   brushStabilizations: initialBrushStabilizations,
-  eraserSize: 28,
+  eraserSize: ERASER_DEFAULTS.size,
+  eraserHardness: ERASER_DEFAULTS.hardness,
+  eraserOpacity: ERASER_DEFAULTS.opacity,
   setActiveTool: (activeTool) => set({ activeTool }),
   setSelectionMode: (selectionMode) => set({ selectionMode }),
   setActiveBrush: (id) =>
@@ -124,4 +137,12 @@ export const useBrushStore = create<BrushState>((set) => ({
       };
     }),
   setEraserSize: (eraserSize) => set({ eraserSize }),
+  setEraserHardness: (eraserHardness) => set({ eraserHardness }),
+  setEraserOpacity: (eraserOpacity) => set({ eraserOpacity }),
+  resetEraser: () =>
+    set({
+      eraserSize: ERASER_DEFAULTS.size,
+      eraserHardness: ERASER_DEFAULTS.hardness,
+      eraserOpacity: ERASER_DEFAULTS.opacity,
+    }),
 }));

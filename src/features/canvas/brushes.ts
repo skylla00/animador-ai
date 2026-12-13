@@ -268,6 +268,8 @@ export const getPressureResponse = (pressure: number) =>
 
 const pressureSize = (size: number, pressure: number) =>
   size * Math.max(0.15, getPressureResponse(pressure));
+const eraserPressureSize = (size: number, pressure: number) =>
+  size * (0.8 + 0.2 * getPressureResponse(pressure));
 
 export function drawBrushDot(
   context: CanvasRenderingContext2D,
@@ -332,6 +334,94 @@ export function drawBrushSegment(
       preset,
     );
   }
+}
+
+export function drawEraserDot(
+  context: CanvasRenderingContext2D,
+  point: BrushStrokePoint,
+  size: number,
+  hardness: number,
+) {
+  const radius = eraserPressureSize(size, point.pressure) / 2;
+  context.save();
+  context.globalAlpha = 1;
+  context.fillStyle = getEraserFill(context, point, radius, hardness);
+  context.beginPath();
+  context.arc(point.x, point.y, radius, 0, Math.PI * 2);
+  context.fill();
+  context.restore();
+}
+
+export function drawEraserSegment(
+  context: CanvasRenderingContext2D,
+  from: BrushStrokePoint,
+  to: BrushStrokePoint,
+  size: number,
+  hardness: number,
+) {
+  if (hardness >= 100) {
+    context.save();
+    context.globalAlpha = 1;
+    context.strokeStyle = "#fff";
+    context.lineWidth = eraserPressureSize(
+      size,
+      (from.pressure + to.pressure) / 2,
+    );
+    context.lineCap = "round";
+    context.lineJoin = "round";
+    context.beginPath();
+    context.moveTo(from.x, from.y);
+    context.lineTo(to.x, to.y);
+    context.stroke();
+    context.restore();
+    return;
+  }
+
+  const distance = Math.hypot(to.x - from.x, to.y - from.y);
+  const spacing = Math.max(1, size * 0.15);
+  const steps = Math.max(1, Math.ceil(distance / spacing));
+
+  for (let step = 1; step <= steps; step += 1) {
+    const progress = step / steps;
+    const point = {
+      x: from.x + (to.x - from.x) * progress,
+      y: from.y + (to.y - from.y) * progress,
+      pressure: from.pressure + (to.pressure - from.pressure) * progress,
+    };
+    const radius = eraserPressureSize(size, point.pressure) / 2;
+    context.save();
+    context.globalAlpha = 1;
+    context.fillStyle = getEraserFill(context, point, radius, hardness);
+    context.beginPath();
+    context.arc(point.x, point.y, radius, 0, Math.PI * 2);
+    context.fill();
+    context.restore();
+  }
+}
+
+function getEraserFill(
+  context: CanvasRenderingContext2D,
+  point: BrushStrokePoint,
+  radius: number,
+  hardness: number,
+) {
+  const normalizedHardness = Math.max(0, Math.min(100, hardness)) / 100;
+  if (normalizedHardness >= 1) return "#fff";
+
+  const gradient = context.createRadialGradient(
+    point.x,
+    point.y,
+    radius * normalizedHardness,
+    point.x,
+    point.y,
+    radius,
+  );
+  gradient.addColorStop(0, "#fff");
+  if (normalizedHardness > 0) {
+    gradient.addColorStop(normalizedHardness, "#fff");
+  }
+  gradient.addColorStop(1, "rgba(255, 255, 255, 0)");
+  return gradient;
 }
 
 function drawSoftStamp(
