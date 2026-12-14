@@ -135,104 +135,117 @@ export default function LayersTool({
             return (
               <li
                 key={layer.id}
-                className={`flex min-w-0 items-center gap-2 rounded-lg border p-1.5 ${
+                className={`relative flex min-w-0 items-center gap-2 rounded-lg border p-1.5 ${
                   isLayerActive
                     ? "border-accent/50 bg-accent-soft"
                     : "border-line bg-surface-2"
                 }`}
               >
-                <div
-                  className="w-16 shrink-0 overflow-hidden rounded-md border border-line bg-white"
-                  style={{ aspectRatio: `${canvasWidth} / ${canvasHeight}` }}
-                >
-                  {thumbnails[layer.id] && (
-                    <img
-                      src={thumbnails[layer.id]}
-                      alt=""
-                      aria-hidden="true"
-                      className="block size-full object-contain"
-                    />
-                  )}
-                </div>
-                <div className="min-w-0 flex-1">
-                  {isEditing ? (
-                    <input
-                      ref={inputRef}
-                      value={nameDraft}
-                      aria-label={`Renomear ${layer.name}`}
-                      onChange={(event) => setNameDraft(event.currentTarget.value)}
-                      onClick={(event) => event.stopPropagation()}
-                      onBlur={(event) => {
-                        if (cancelEditBlurRef.current) {
-                          cancelEditBlurRef.current = false;
-                          return;
-                        }
-                        commitRename(layer.id, event.currentTarget.value);
-                      }}
-                      onKeyDown={(event) => {
-                        if (event.key === "Enter") {
-                          event.preventDefault();
+                <button
+                  type="button"
+                  aria-label={`Selecionar ${layer.name}`}
+                  aria-pressed={isLayerActive}
+                  onClick={() => setActiveLayer(layer.id)}
+                  className="absolute inset-0 z-0 cursor-pointer appearance-none rounded-lg border-0 bg-transparent p-0 focus-visible:outline-2 focus-visible:outline-accent"
+                />
+                <div className="relative z-10 flex min-w-0 flex-1 items-center gap-2 pointer-events-none">
+                  <div
+                    className="w-20 shrink-0 overflow-hidden rounded-md border border-line bg-white"
+                    style={{ aspectRatio: `${canvasWidth} / ${canvasHeight}` }}
+                  >
+                    {thumbnails[layer.id] && (
+                      <img
+                        src={thumbnails[layer.id]}
+                        alt=""
+                        aria-hidden="true"
+                        className="block size-full object-contain"
+                      />
+                    )}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    {isEditing ? (
+                      <input
+                        ref={inputRef}
+                        value={nameDraft}
+                        aria-label={`Renomear ${layer.name}`}
+                        onChange={(event) => setNameDraft(event.currentTarget.value)}
+                        onClick={(event) => event.stopPropagation()}
+                        onBlur={(event) => {
+                          if (cancelEditBlurRef.current) {
+                            cancelEditBlurRef.current = false;
+                            return;
+                          }
                           commitRename(layer.id, event.currentTarget.value);
-                        } else if (event.key === "Escape") {
+                        }}
+                        onKeyDown={(event) => {
+                          if (event.key === "Enter") {
+                            event.preventDefault();
+                            commitRename(layer.id, event.currentTarget.value);
+                          } else if (event.key === "Escape") {
+                            event.preventDefault();
+                            event.stopPropagation();
+                            cancelEditBlurRef.current = true;
+                            event.currentTarget.blur();
+                            setEditingLayerId(null);
+                          }
+                        }}
+                        className="pointer-events-auto h-7 w-full rounded-md border border-accent bg-surface px-2 text-sm text-fg outline-none"
+                      />
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setActiveLayer(layer.id)}
+                        onDoubleClick={(event) => {
                           event.preventDefault();
-                          event.stopPropagation();
-                          cancelEditBlurRef.current = true;
-                          event.currentTarget.blur();
-                          setEditingLayerId(null);
-                        }
-                      }}
-                      className="h-7 w-full rounded-md border border-accent bg-surface px-2 text-sm text-fg outline-none"
-                    />
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => setActiveLayer(layer.id)}
-                      onDoubleClick={(event) => {
-                        event.preventDefault();
-                        beginRename(layer.id, layer.name);
-                      }}
-                      aria-pressed={isLayerActive}
-                      className={`block h-7 w-full truncate rounded-md px-2 text-left text-sm font-medium ${
-                        layer.visible ? "text-fg" : "text-muted"
-                      }`}
-                    >
-                      {layer.name}
-                    </button>
-                  )}
-                  <div className="mt-1 flex items-center gap-1">
-                    <MiniButton
-                      aria-label={`${layer.visible ? "Ocultar" : "Mostrar"} ${layer.name}`}
-                      title={layer.visible ? "Ocultar camada" : "Mostrar camada"}
-                      isActive={layer.visible}
-                      onClick={() => toggleLayerVisibility(layer.id)}
-                    >
-                      {layer.visible ? <Eye size={14} /> : <EyeOff size={14} />}
-                    </MiniButton>
-                    <MiniButton
-                      aria-label={`Mover ${layer.name} para cima`}
-                      title="Mover para cima"
-                      disabled={index === 0}
-                      onClick={() => moveLayer(layer.id, "up")}
-                    >
-                      <ArrowUp size={14} />
-                    </MiniButton>
-                    <MiniButton
-                      aria-label={`Mover ${layer.name} para baixo`}
-                      title="Mover para baixo"
-                      disabled={index === topToBottomLayers.length - 1}
-                      onClick={() => moveLayer(layer.id, "down")}
-                    >
-                      <ArrowDown size={14} />
-                    </MiniButton>
-                    <MiniButton
-                      aria-label={`Excluir ${layer.name}`}
-                      title="Excluir camada"
-                      isDanger
-                      disabled={layers.length <= 1}
-                      onClick={() => onRemoveLayer(layer.id)}
-                    >
-                      <Trash2 size={14} />
-                    </MiniButton>
+                          beginRename(layer.id, layer.name);
+                        }}
+                        aria-pressed={isLayerActive}
+                        className={`pointer-events-auto block h-7 w-full truncate rounded-md px-2 text-left text-sm font-medium ${
+                          layer.visible ? "text-fg" : "text-muted"
+                        }`}
+                      >
+                        {layer.name}
+                      </button>
+                    )}
+                    <div className="mt-1 flex items-center gap-1">
+                      <MiniButton
+                        aria-label={`${layer.visible ? "Ocultar" : "Mostrar"} ${layer.name}`}
+                        title={layer.visible ? "Ocultar camada" : "Mostrar camada"}
+                        isActive={layer.visible}
+                        className="pointer-events-auto"
+                        onClick={() => toggleLayerVisibility(layer.id)}
+                      >
+                        {layer.visible ? <Eye size={14} /> : <EyeOff size={14} />}
+                      </MiniButton>
+                      <MiniButton
+                        aria-label={`Mover ${layer.name} para cima`}
+                        title="Mover para cima"
+                        disabled={index === 0}
+                        className="pointer-events-auto"
+                        onClick={() => moveLayer(layer.id, "up")}
+                      >
+                        <ArrowUp size={14} />
+                      </MiniButton>
+                      <MiniButton
+                        aria-label={`Mover ${layer.name} para baixo`}
+                        title="Mover para baixo"
+                        disabled={index === topToBottomLayers.length - 1}
+                        className="pointer-events-auto"
+                        onClick={() => moveLayer(layer.id, "down")}
+                      >
+                        <ArrowDown size={14} />
+                      </MiniButton>
+                      <MiniButton
+                        aria-label={`Excluir ${layer.name}`}
+                        title="Excluir camada"
+                        isDanger
+                        disabled={layers.length <= 1}
+                        className="pointer-events-auto"
+                        onClick={() => onRemoveLayer(layer.id)}
+                      >
+                        <Trash2 size={14} />
+                      </MiniButton>
+                    </div>
                   </div>
                 </div>
               </li>
