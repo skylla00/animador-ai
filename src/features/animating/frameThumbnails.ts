@@ -1,7 +1,7 @@
 import type { Layer } from "../../stores/useProjectStore";
 
 export const THUMBNAIL_WIDTH = 512;
-export const LAYER_THUMBNAIL_WIDTH = 64;
+export const LAYER_THUMBNAIL_WIDTH = 320;
 export const LAYER_CANVAS_UPDATED_EVENT = "layer-canvas-updated";
 
 export function notifyLayerCanvasUpdated() {
@@ -60,7 +60,10 @@ export function captureLiveLayerThumbnails(
     if (layerThumbnailCanvas.height !== height) {
       layerThumbnailCanvas.height = height;
     }
+    context.imageSmoothingEnabled = true;
     context.clearRect(0, 0, LAYER_THUMBNAIL_WIDTH, height);
+    context.fillStyle = "#FFFFFF";
+    context.fillRect(0, 0, LAYER_THUMBNAIL_WIDTH, height);
     context.imageSmoothingQuality = "high";
     context.drawImage(source, 0, 0, LAYER_THUMBNAIL_WIDTH, height);
     thumbnails[layer.id] = layerThumbnailCanvas.toDataURL("image/png");
