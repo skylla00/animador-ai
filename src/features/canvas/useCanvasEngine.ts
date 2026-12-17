@@ -126,8 +126,19 @@ export function useCanvasEngine() {
     [canvasHeight, canvasWidth],
   );
 
-  const { zoomPercent, setZoom, zoomIn, zoomOut, resetView, handleWheel,
-    spacePressed, startPan, movePan, endPan } = useViewport(wrapperRef);
+  const {
+    getZoomPercent,
+    subscribeToZoom,
+    setZoom,
+    zoomIn,
+    zoomOut,
+    resetView,
+    handleWheel,
+    spacePressed,
+    startPan,
+    movePan,
+    endPan,
+  } = useViewport(wrapperRef);
 
   useEffect(() => {
     const onionCanvas = onionCanvasRef.current;
@@ -794,7 +805,8 @@ export function useCanvasEngine() {
     handlePointerUp: finishDrawing,
     handlePointerCancel: finishDrawing,
     handleWheel,
-    zoomPercent,
+    getZoomPercent,
+    subscribeToZoom,
     setZoom,
     zoomIn,
     zoomOut,
