@@ -238,7 +238,7 @@ function CrystalColorWheel({
   };
 
   return (
-    <div className="mx-auto size-[204px]">
+    <div className="mx-auto size-51">
       <canvas
         ref={canvasRef}
         width={WHEEL_SIZE}
@@ -281,7 +281,7 @@ function CrystalColorWheel({
           draggedPointerRef.current = null;
           onInteractionEnd();
         }}
-        className="block size-[204px] cursor-crosshair touch-none"
+        className="block size-51 cursor-crosshair touch-none"
         style={{ width: "204px", height: "204px" }}
       />
     </div>
@@ -391,7 +391,7 @@ export default function ColorTool() {
           icon={
             <span
               aria-hidden="true"
-              className="size-[18px] rounded-full border border-line"
+              className="size-4.5 rounded-full border border-line"
               style={{ backgroundColor: color }}
             />
           }
@@ -405,7 +405,7 @@ export default function ColorTool() {
       <div
         role="dialog"
         aria-label="Seletor de cor"
-        className="grid w-[272px] gap-3"
+        className="grid w-68 gap-3"
       >
         <div className="flex items-center gap-2">
           <div className="flex min-w-0 flex-1 overflow-hidden rounded-lg border border-line bg-surface-2">
@@ -450,7 +450,7 @@ export default function ColorTool() {
               if (event.key === "Enter") event.currentTarget.blur();
             }}
             aria-label="Código hexadecimal da cor"
-            className="w-[82px] rounded-lg border border-line bg-surface-2 px-2 py-1.5 font-mono text-xs text-fg outline-none transition-colors focus:border-accent"
+            className="w-20.5 rounded-lg border border-line bg-surface-2 px-2 py-1.5 font-mono text-xs text-fg outline-none transition-colors focus:border-accent"
           />
         </div>
 
