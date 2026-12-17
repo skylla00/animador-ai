@@ -1,7 +1,14 @@
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { RotateCcw } from "lucide-react";
 import DrawingCanvas from "../canvas/DrawingCanvas";
 import type { useCanvasEngine } from "../canvas/useCanvasEngine";
+import { useBrushStore } from "../../stores/useBrushStore";
 import { useLayoutStore } from "../../stores/useLayoutStore";
 import RetractableBar from "./RetractableBar";
 import TimelinePanel from "./panels/TimelinePanel";
@@ -35,7 +42,10 @@ export default function WorkspaceLayout({ engine }: WorkspaceLayoutProps) {
     if (!main || !toolbar || !timeline) return;
 
     const updateExpandedHeight = () => {
-      const height = Math.max(0, main.clientHeight - toolbar.scrollHeight - timeline.scrollHeight);
+      const height = Math.max(
+        0,
+        main.clientHeight - toolbar.scrollHeight - timeline.scrollHeight,
+      );
       setExpandedWorkspaceHeight((current) =>
         current === height ? current : height,
       );
@@ -64,6 +74,13 @@ export default function WorkspaceLayout({ engine }: WorkspaceLayoutProps) {
       </RetractableBar>
 
       <div className="relative flex min-h-0 min-w-0 flex-1">
+        <aside
+          aria-label="Controles de tamanho e opacidade do pincel"
+          className="pointer-events-none absolute left-1 top-1/2 z-10 flex w-12 -translate-y-1/2 flex-col items-center py-3"
+          style={{ height: expandedWorkspaceHeight }}
+        >
+          <BrushControls />
+        </aside>
         <DrawingCanvas engine={engine} />
         <aside
           aria-label="Controles de zoom do canvas"
@@ -93,6 +110,96 @@ export default function WorkspaceLayout({ engine }: WorkspaceLayoutProps) {
   );
 }
 
+function BrushControls() {
+  const isEraserActive = useBrushStore((state) => state.activeTool === "eraser");
+  const size = useBrushStore((state) =>
+    isEraserActive ? state.eraserSize : state.brushSize,
+  );
+  const setSize = useBrushStore((state) =>
+    isEraserActive ? state.setEraserSize : state.setBrushSize,
+  );
+  const activeBrushId = useBrushStore((state) => state.activeBrushId);
+  const opacity = useBrushStore(
+    (state) =>
+      isEraserActive
+        ? state.eraserOpacity
+        : state.brushOpacities[state.activeBrushId],
+  );
+  const setOpacity = useBrushStore((state) =>
+    isEraserActive ? state.setEraserOpacity : state.setBrushOpacity,
+  );
+  const sizeLabel = isEraserActive
+    ? "Tamanho da borracha"
+    : `Tamanho do pincel ${activeBrushId}`;
+  const opacityLabel = isEraserActive
+    ? "Opacidade da borracha"
+    : `Opacidade do pincel ${activeBrushId}`;
+
+  return (
+    <>
+      <BrushSlider
+        value={size}
+        min={1}
+        max={64}
+        unit="px"
+        ariaLabel={sizeLabel}
+        onChange={setSize}
+      />
+      <BrushSlider
+        value={opacity}
+        min={0}
+        max={100}
+        unit="%"
+        ariaLabel={opacityLabel}
+        onChange={setOpacity}
+      />
+    </>
+  );
+}
+
+interface BrushSliderProps {
+  value: number;
+  min: number;
+  max: number;
+  unit: string;
+  ariaLabel: string;
+  onChange: (value: number) => void;
+}
+
+function BrushSlider({
+  value,
+  min,
+  max,
+  unit,
+  ariaLabel,
+  onChange,
+}: BrushSliderProps) {
+  return (
+    <div className="pointer-events-none flex min-h-0 w-full flex-1 flex-col items-center gap-2">
+      <output
+        aria-label={`${ariaLabel} atual`}
+        className="text-[10px] font-medium tabular-nums text-muted"
+      >
+        {Math.round(value)}
+        {unit}
+      </output>
+      <input
+        type="range"
+        min={min}
+        max={max}
+        step={1}
+        value={value}
+        aria-label={ariaLabel}
+        aria-orientation="vertical"
+        aria-valuetext={`${Math.round(value)}${unit}`}
+        onChange={(event) => onChange(Number(event.currentTarget.value))}
+        className="pointer-events-auto min-h-0 w-4 flex-1 cursor-pointer accent-fg"
+        style={{ writingMode: "vertical-lr", direction: "rtl" }}
+      />
+    </div>
+  );
+}
+
 function ZoomControls({ engine }: WorkspaceLayoutProps) {
   const zoomPercent = useSyncExternalStore(
     engine.subscribeToZoom,
@@ -115,6 +222,7 @@ function ZoomControls({ engine }: WorkspaceLayoutProps) {
         step={0.01}
         value={zoomPercent / 100}
         aria-label="Zoom do canvas"
+        aria-orientation="vertical"
         aria-valuetext={`${Math.round(zoomPercent)}%`}
         onChange={(event) => engine.setZoom(Number(event.currentTarget.value))}
         className="min-h-0 w-4 flex-1 cursor-pointer accent-fg"
