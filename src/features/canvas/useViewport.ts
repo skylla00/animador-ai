@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import type {
   PointerEvent as ReactPointerEvent,
   RefObject,
@@ -20,7 +20,18 @@ export function useViewport(wrapperRef: RefObject<HTMLDivElement | null>) {
   } | null>(null);
   const zoomRef = useRef(1);
   const panRef = useRef({ x: 0, y: 0 });
-  const [zoomPercent, setZoomPercent] = useState(100);
+  const zoomListeners = useRef(new Set<() => void>());
+
+  const getZoomPercent = useCallback(() => zoomRef.current * 100, []);
+  const subscribeToZoom = useCallback((listener: () => void) => {
+    zoomListeners.current.add(listener);
+    return () => {
+      zoomListeners.current.delete(listener);
+    };
+  }, []);
+  const notifyZoomChange = useCallback(() => {
+    zoomListeners.current.forEach((listener) => listener());
+  }, []);
 
   const applyViewTransform = () => {
     const wrapper = wrapperRef.current;
@@ -33,10 +44,20 @@ export function useViewport(wrapperRef: RefObject<HTMLDivElement | null>) {
   const setZoom = useCallback((value: number) => {
     const zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, value));
     if (zoom === zoomRef.current) return;
+    const previousZoom = zoomRef.current;
+    const wrapper = wrapperRef.current;
+    if (wrapper) {
+      const centerX = wrapper.clientWidth / 2;
+      const centerY = wrapper.clientHeight / 2;
+      panRef.current = {
+        x: panRef.current.x + centerX * (previousZoom - zoom),
+        y: panRef.current.y + centerY * (previousZoom - zoom),
+      };
+    }
     zoomRef.current = zoom;
-    setZoomPercent(zoom * 100);
+    notifyZoomChange();
     applyViewTransform();
-  }, []);
+  }, [notifyZoomChange, wrapperRef]);
 
   const zoomIn = useCallback(() => setZoom(zoomRef.current + 0.1), [setZoom]);
   const zoomOut = useCallback(() => setZoom(zoomRef.current - 0.1), [setZoom]);
@@ -44,31 +65,18 @@ export function useViewport(wrapperRef: RefObject<HTMLDivElement | null>) {
   const resetView = useCallback(() => {
     zoomRef.current = 1;
     panRef.current = { x: 0, y: 0 };
-    setZoomPercent(100);
+    notifyZoomChange();
     applyViewTransform();
-  }, []);
+  }, [notifyZoomChange]);
 
   const handleWheel = (event: ReactWheelEvent<HTMLDivElement>) => {
     event.preventDefault();
-    const rect = event.currentTarget.getBoundingClientRect();
     const oldZoom = zoomRef.current;
     const zoom = Math.min(
       MAX_ZOOM,
       Math.max(MIN_ZOOM, oldZoom * Math.exp(-event.deltaY * 0.001)),
     );
-    if (zoom === oldZoom) return;
-
-    const localX = (event.clientX - rect.left) / oldZoom;
-    const localY = (event.clientY - rect.top) / oldZoom;
-    const originX = rect.left - panRef.current.x;
-    const originY = rect.top - panRef.current.y;
-    panRef.current = {
-      x: event.clientX - originX - localX * zoom,
-      y: event.clientY - originY - localY * zoom,
-    };
-    zoomRef.current = zoom;
-    setZoomPercent(zoom * 100);
-    applyViewTransform();
+    setZoom(zoom);
   };
 
   const startPan = (event: ReactPointerEvent<HTMLDivElement>) => {
@@ -152,7 +160,8 @@ export function useViewport(wrapperRef: RefObject<HTMLDivElement | null>) {
   }, []);
 
   return {
-    zoomPercent,
+    getZoomPercent,
+    subscribeToZoom,
     setZoom,
     zoomIn,
     zoomOut,

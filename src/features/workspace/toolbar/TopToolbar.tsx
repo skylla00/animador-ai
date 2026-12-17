@@ -68,7 +68,7 @@ export default function TopToolbar({ engine }: TopToolbarProps) {
         onFlipHorizontal={engine.flipSelectionHorizontal}
         onFlipVertical={engine.flipSelectionVertical}
       />
-      <HandTool engine={engine} />
+      <HandTool />
       <Divider />
       <LayersTool
         mergeLayerDown={engine.mergeLayerDown}
