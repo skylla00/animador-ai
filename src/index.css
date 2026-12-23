@@ -15,6 +15,7 @@
   --color-accent: var(--c-accent);
   --color-accent-soft: var(--c-accent-soft);
   --color-danger: var(--c-danger);
+  --color-track: var(--c-track);
   --font-sans:
     -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui,
     sans-serif;
@@ -32,6 +33,9 @@
   --c-accent: #0a6cf5;
   --c-accent-soft: #e5efff;
   --c-danger: #e0352b;
+  --c-track: #d2d2d5;
+  --c-canvas-bg: #ececee;
+  --c-dot: #c6c6ca;
 }
 
 .dark {
@@ -46,6 +50,9 @@
   --c-accent: #3d8bff;
   --c-accent-soft: #263f5e;
   --c-danger: #ff6b61;
+  --c-track: #5a5a60;
+  --c-canvas-bg: #2c2c2f;
+  --c-dot: #48484d;
 }
 
 html,
@@ -93,4 +100,24 @@ input[type="range"] {
   border-radius: 50%;
   background: var(--c-fg);
   box-shadow: 0 0 0 1px var(--c-line);
+}
+
+/* Fundo pontilhado em volta do papel. */
+.canvas-dots {
+  background-color: var(--c-canvas-bg);
+  background-image: radial-gradient(var(--c-dot) 1.5px, transparent 1.5px);
+  background-size: 21.5px 21.5px;
+}
+
+.vertical-range {
+  appearance: none;
+  margin: 0;
+  writing-mode: vertical-lr;
+  direction: rtl;
+}
+
+.vertical-range::-webkit-slider-thumb {
+  appearance: none;
+  width: 15px;
+  height: 15px;
 }
