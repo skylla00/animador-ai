@@ -29,7 +29,7 @@ export default function FrameCarousel({ onSelectFrame }: FrameCarouselProps) {
     return () => container.removeEventListener("wheel", handleWheel);
   }, []);
 
-  const isScrubbingRef = useRef(false);
+  const isScrubbingRef = useRef(false); 
   const [visibleWidth, setVisibleWidth] = useState(0);
 
   const framePositions = useMemo(() => {

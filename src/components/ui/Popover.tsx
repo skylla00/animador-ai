@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { useWorkspaceStore } from "../../stores/useWorkspaceStore";
 
 interface PopoverProps {
   id: string;
@@ -11,25 +10,15 @@ interface PopoverProps {
   onClose?: () => void;
 }
 
-/** Abre ao passar o mouse e fixa ao clicar (mesma lógica do HoverPopover antigo). */
+/** Abre ao passar o mouse. */
 export default function Popover({
-  id,
   trigger,
   children,
   onOpen,
   onClose,
 }: PopoverProps) {
   const [isHovered, setIsHovered] = useState(false);
-  const containerRef = useRef<HTMLDivElement>(null);
-  const pinnedPopoverId = useWorkspaceStore((state) => state.pinnedPopoverId);
-  const togglePinnedPopover = useWorkspaceStore(
-    (state) => state.togglePinnedPopover,
-  );
-  const closePinnedPopover = useWorkspaceStore(
-    (state) => state.closePinnedPopover,
-  );
-  const isPinned = pinnedPopoverId === id;
-  const isVisible = isPinned || (isHovered && pinnedPopoverId === null);
+  const isVisible = isHovered;
   const wasVisibleRef = useRef(false);
 
   useEffect(() => {
@@ -38,44 +27,13 @@ export default function Popover({
     wasVisibleRef.current = isVisible;
   }, [isVisible, onClose, onOpen]);
 
-  useEffect(() => {
-    if (!isPinned) return;
-
-    const handlePointerDown = (event: PointerEvent) => {
-      if (
-        containerRef.current &&
-        !containerRef.current.contains(event.target as Node)
-      ) {
-        closePinnedPopover();
-      }
-    };
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") closePinnedPopover();
-    };
-
-    document.addEventListener("pointerdown", handlePointerDown, {
-      capture: true,
-    });
-    document.addEventListener("keydown", handleKeyDown);
-
-    return () => {
-      document.removeEventListener("pointerdown", handlePointerDown, {
-        capture: true,
-      });
-      document.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [isPinned, closePinnedPopover]);
-
   return (
     <div
-      ref={containerRef}
-      onMouseEnter={() => {
-        if (pinnedPopoverId === null) setIsHovered(true);
-      }}
+      onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
       className="relative inline-flex"
     >
-      <div onClickCapture={() => togglePinnedPopover(id)} className="inline-flex">
+      <div className="inline-flex">
         {typeof trigger === "function" ? trigger(isVisible) : trigger}
       </div>
       <AnimatePresence>
