@@ -607,9 +607,15 @@ export function useCanvasEngine() {
   const togglePlay = useCallback(() => {
     const state = useProjectStore.getState();
     if (!state.isPlaying && drawing.isDrawing.current) return;
-    if (!state.isPlaying) cancelSelection();
+    if (!state.isPlaying) {
+      cancelSelection();
+      // Sem loop, dar play no último quadro recomeça do início.
+      if (!state.loopEnabled && state.activeFrameIndex === state.frames.length - 1) {
+        selectFrame(0);
+      }
+    }
     state.setIsPlaying(!state.isPlaying);
-  }, [cancelSelection, drawing.isDrawing]);
+  }, [cancelSelection, drawing.isDrawing, selectFrame]);
 
   useEffect(() => {
     if (!isPlaying) return;
@@ -644,6 +650,10 @@ export function useCanvasEngine() {
           if (!currentFrame) break;
           if (currentFrameTicks < currentFrame.duration) continue;
 
+          if (!state.loopEnabled && currentIndex === state.frames.length - 1) {
+            state.setIsPlaying(false);
+            break;
+          }
           currentFrameTicks = 0;
           currentIndex = (currentIndex + 1) % state.frames.length;
         }

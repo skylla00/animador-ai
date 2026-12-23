@@ -2,8 +2,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { PointerEvent as ReactPointerEvent } from "react";
 import { useProjectStore } from "../../../stores/useProjectStore";
 import FrameCard from "./FrameCard";
-
-const UNIT_WIDTH = 68;
+import TimelineRuler from "./TimelineRuler";
+import { CARD_GAP, CARD_HEIGHT, UNIT_WIDTH, sumDurations } from "./timeline";
 
 interface FrameCarouselProps {
   onSelectFrame: (index: number) => void;
@@ -26,13 +26,13 @@ export default function FrameCarousel({ onSelectFrame }: FrameCarouselProps) {
     });
   }, [frames]);
 
-  const exposureUnits = frames.reduce(
-    (total, frame) => total + frame.duration,
-    0,
-  );
+  const exposureUnits = sumDurations(frames);
+  // Sobra espaço vazio à direita, com pelo menos 2 s de régua.
   const trackWidth =
-    Math.ceil(
-      Math.max(visibleWidth, exposureUnits * UNIT_WIDTH) / UNIT_WIDTH,
+    Math.max(
+      Math.ceil(visibleWidth / UNIT_WIDTH),
+      Math.ceil(fps * 2),
+      exposureUnits + 12,
     ) * UNIT_WIDTH;
   const emptySlotCount = Math.max(
     0,
@@ -110,14 +110,16 @@ export default function FrameCarousel({ onSelectFrame }: FrameCarouselProps) {
   const tickCount = Math.ceil(trackWidth / UNIT_WIDTH);
 
   return (
-    <div className="w-full min-w-0 px-3 pt-2">
+    <div className="w-full min-w-0 overflow-hidden rounded-xl border border-line bg-hover">
       <div
         ref={scrollRef}
-        className="w-full overflow-x-auto overflow-y-hidden rounded-lg border border-line bg-surface"
+        className="mx-3 overflow-x-auto overflow-y-hidden pb-1.5"
         style={{ scrollbarWidth: "thin" }}
       >
         <div style={{ width: trackWidth }}>
-          <div
+          <TimelineRuler
+            tickCount={tickCount}
+            fps={fps}
             role="slider"
             aria-label="Posição na linha do tempo"
             aria-valuemin={1}
@@ -131,42 +133,9 @@ export default function FrameCarousel({ onSelectFrame }: FrameCarouselProps) {
             onLostPointerCapture={() => {
               isScrubbingRef.current = false;
             }}
-            className="relative h-8 cursor-col-resize touch-none select-none border-b border-line bg-surface"
-          >
-            {Array.from({ length: tickCount + 1 }, (_, tick) => {
-              const isSecond = tick % fps === 0;
-              const label = isSecond
-                ? `${tick / fps} s`
-                : `${tick + 1}`;
+          />
 
-              return (
-                <span
-                  key={tick}
-                  className={`absolute top-0 h-full ${
-                    isSecond ? "text-accent" : "text-muted"
-                  }`}
-                  style={{ left: tick * UNIT_WIDTH }}
-                >
-                  <span className="absolute left-1 top-1 whitespace-nowrap text-[10px] font-medium tabular-nums">
-                    {label}
-                  </span>
-                  <span
-                    className={`absolute bottom-0 left-0 ${
-                      isSecond
-                        ? "h-5 w-px bg-accent"
-                        : "h-2 w-px bg-line"
-                    }`}
-                  />
-                </span>
-              );
-            })}
-          </div>
-
-          <div
-            role="group"
-            aria-label="Quadros"
-            className="relative h-[96px] bg-surface-2/40"
-          >
+          <div role="group" aria-label="Quadros" className="relative h-[82px]">
             {frames.map((frame, index) => (
               <div
                 key={frame.id}
@@ -177,7 +146,7 @@ export default function FrameCarousel({ onSelectFrame }: FrameCarouselProps) {
                   frame={frame}
                   index={index}
                   isCurrent={index === activeFrameIndex}
-                  unitWidth={UNIT_WIDTH}
+                  width={frame.duration * UNIT_WIDTH - CARD_GAP}
                   onSelectFrame={onSelectFrame}
                 />
               </div>
@@ -186,12 +155,11 @@ export default function FrameCarousel({ onSelectFrame }: FrameCarouselProps) {
               <div
                 key={`empty-${index}`}
                 aria-hidden="true"
-                className="absolute top-1 h-[88px] border border-dashed border-line/60 bg-surface/30"
+                className="absolute top-0 rounded-md border border-dashed border-line"
                 style={{
-                  left:
-                    exposureUnits * UNIT_WIDTH +
-                    index * UNIT_WIDTH,
-                  width: UNIT_WIDTH,
+                  left: exposureUnits * UNIT_WIDTH + index * UNIT_WIDTH,
+                  width: UNIT_WIDTH - CARD_GAP,
+                  height: CARD_HEIGHT,
                 }}
               />
             ))}

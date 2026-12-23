@@ -6,6 +6,7 @@ import {
 } from "../../animating/frameThumbnails";
 import { useProjectStore } from "../../../stores/useProjectStore";
 import type { Frame } from "../../../stores/useProjectStore";
+import { CARD_HEIGHT } from "./timeline";
 
 interface FrameThumbnailProps {
   frameId: string;
@@ -57,7 +58,7 @@ interface FrameCardProps {
   frame: Frame;
   index: number;
   isCurrent: boolean;
-  unitWidth: number;
+  width: number;
   onSelectFrame: (index: number) => void;
 }
 
@@ -65,7 +66,7 @@ function FrameCard({
   frame,
   index,
   isCurrent,
-  unitWidth,
+  width,
   onSelectFrame,
 }: FrameCardProps) {
   const number = index + 1;
@@ -79,15 +80,17 @@ function FrameCard({
       title={`Quadro ${number}`}
       whileTap={{ scale: 0.985 }}
       transition={{ duration: 0.12 }}
-      className={`absolute top-1 h-22 overflow-hidden rounded-lg border-2 bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent dark:bg-surface-2 ${
-        isCurrent
-          ? "border-accent shadow-[0_0_0_1px_rgba(59,130,246,0.12)]"
-          : "border-line"
+      className={`relative block overflow-hidden rounded-md bg-white focus-visible:outline-2 focus-visible:outline-accent ${
+        isCurrent ? "border-[3px] border-accent" : "border border-transparent"
       }`}
-      style={{ width: frame.duration * unitWidth }}
+      style={{ width, height: CARD_HEIGHT }}
     >
       <FrameThumbnail frameId={frame.id} isCurrent={isCurrent} />
-      <span className="pointer-events-none absolute left-1.5 top-1.5 rounded-md bg-surface/90 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-fg shadow-sm">
+      <span
+        className={`pointer-events-none absolute left-1.5 top-1 text-xs tabular-nums ${
+          index === 0 ? "font-bold text-accent" : "text-neutral-800"
+        }`}
+      >
         {number}
       </span>
     </motion.button>
