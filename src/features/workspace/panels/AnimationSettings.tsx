@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { Film, Minus, Plus } from "lucide-react";
-import MiniButton from "../../../components/ui/MiniButton";
 import { useProjectStore } from "../../../stores/useProjectStore";
 
 const FPS_PRESETS = [8, 12, 24, 30];
-const EXPOSURE_PRESETS = [1, 2, 3];
+const HOLD_PRESETS = [1, 2, 3, 6, 12, 24];
+
+type OpenPanel = "fps" | "hold" | null;
 
 export default function AnimationSettings() {
-  const [isOpen, setIsOpen] = useState(false);
+  const [openPanel, setOpenPanel] = useState<OpenPanel>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const fps = useProjectStore((state) => state.fps);
   const setFps = useProjectStore((state) => state.setFps);
@@ -20,18 +20,18 @@ export default function AnimationSettings() {
   const setDuration = useProjectStore((state) => state.setActiveFrameDuration);
 
   useEffect(() => {
-    if (!isOpen) return;
+    if (!openPanel) return;
 
     const handlePointerDown = (event: PointerEvent) => {
       if (
         containerRef.current &&
         !containerRef.current.contains(event.target as Node)
       ) {
-        setIsOpen(false);
+        setOpenPanel(null);
       }
     };
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setIsOpen(false);
+      if (event.key === "Escape") setOpenPanel(null);
     };
 
     document.addEventListener("pointerdown", handlePointerDown, {
@@ -44,41 +44,43 @@ export default function AnimationSettings() {
       });
       document.removeEventListener("keydown", handleKeyDown);
     };
-  }, [isOpen]);
+  }, [openPanel]);
 
   return (
-    <div ref={containerRef} className="relative">
-      <button
-        type="button"
-        aria-haspopup="dialog"
-        aria-expanded={isOpen}
-        title="Ajustes da animação"
-        onClick={() => setIsOpen((value) => !value)}
-        className={`flex h-14 w-[76px] flex-col items-center justify-center gap-1.5 rounded-xl border text-[11px] font-medium leading-none transition-colors ${
-          isOpen
-            ? "border-accent/50 bg-accent-soft text-accent"
-            : "border-line bg-surface-2 text-muted hover:bg-hover hover:text-fg"
-        }`}
-      >
-        <Film size={18} strokeWidth={1.75} />
-        <span className="tabular-nums">{fps} fps</span>
-      </button>
+    <div ref={containerRef} className="flex items-center gap-1">
+      <div className="relative">
+        <button
+          type="button"
+          aria-haspopup="dialog"
+          aria-expanded={openPanel === "fps"}
+          title="Ajustar FPS"
+          onClick={() =>
+            setOpenPanel((panel) => (panel === "fps" ? null : "fps"))
+          }
+          className={`flex h-9 w-10 flex-col items-center justify-center rounded-xl border text-[10px] font-semibold leading-none transition-colors ${
+            openPanel === "fps"
+              ? "border-accent/50 bg-accent-soft text-accent"
+              : "border-line bg-surface-2 text-muted hover:bg-hover hover:text-fg"
+          }`}
+        >
+          <span className="text-xs tabular-nums">{fps}</span>
+          <span>fps</span>
+        </button>
 
-      <AnimatePresence>
-        {isOpen && (
-          <motion.div
-            role="dialog"
-            aria-label="Ajustes da animação"
-            initial={{ opacity: 0, y: 6 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 6 }}
-            transition={{ duration: 0.14, ease: "easeOut" }}
-            className="absolute bottom-full left-0 z-[1000] mb-3 w-72 rounded-xl border border-line bg-surface p-4 text-sm text-fg shadow-xl"
-          >
-            <section className="grid gap-2">
+        <AnimatePresence>
+          {openPanel === "fps" && (
+            <motion.div
+              role="dialog"
+              aria-label="Ajustar FPS"
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 6 }}
+              transition={{ duration: 0.14 }}
+              className="absolute bottom-full left-0 z-[1000] mb-2 w-64 rounded-xl border border-line bg-surface p-4 text-sm text-fg shadow-xl"
+            >
               <div className="flex items-center justify-between">
-                <h3 className="font-semibold">Velocidade</h3>
-                <output className="tabular-nums text-muted">{fps} FPS</output>
+                <h3 className="font-semibold">Quadros por segundo</h3>
+                <output className="tabular-nums text-muted">{fps} fps</output>
               </div>
               <input
                 type="range"
@@ -86,63 +88,103 @@ export default function AnimationSettings() {
                 max={60}
                 step={1}
                 value={fps}
-                aria-label="Velocidade em quadros por segundo"
+                aria-label="Quadros por segundo"
                 onChange={(event) => setFps(Number(event.currentTarget.value))}
-                className="w-full"
+                className="mt-3 w-full"
               />
-              <div className="flex gap-1">
+              <div className="mt-3 grid grid-cols-4 gap-1">
                 {FPS_PRESETS.map((preset) => (
-                  <MiniButton
+                  <button
                     key={preset}
-                    isActive={fps === preset}
+                    type="button"
                     onClick={() => setFps(preset)}
-                    className="flex-1"
+                    className={`h-8 rounded-lg border text-xs tabular-nums ${
+                      fps === preset
+                        ? "border-accent/40 bg-accent-soft text-accent"
+                        : "border-line bg-surface-2 text-muted"
+                    }`}
                   >
                     {preset}
-                  </MiniButton>
+                  </button>
                 ))}
               </div>
-            </section>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
 
-            <section className="mt-4 grid gap-2 border-t border-line pt-4">
+      <div className="relative">
+        <button
+          type="button"
+          aria-haspopup="dialog"
+          aria-expanded={openPanel === "hold"}
+          title="Ajustar Hold do quadro"
+          disabled={isPlaying}
+          onClick={() =>
+            setOpenPanel((panel) => (panel === "hold" ? null : "hold"))
+          }
+          className={`flex h-9 w-10 flex-col items-center justify-center rounded-xl border text-[10px] font-semibold leading-none transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
+            openPanel === "hold"
+              ? "border-accent/50 bg-accent-soft text-accent"
+              : "border-line bg-surface-2 text-muted hover:bg-hover hover:text-fg"
+          }`}
+        >
+          <span className="text-xs tabular-nums">{duration}x</span>
+          <span>hold</span>
+        </button>
+
+        <AnimatePresence>
+          {openPanel === "hold" && (
+            <motion.div
+              role="dialog"
+              aria-label="Ajustar Hold do quadro"
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 6 }}
+              transition={{ duration: 0.14 }}
+              className="absolute bottom-full right-0 z-[1000] mb-2 w-64 rounded-xl border border-line bg-surface p-4 text-sm text-fg shadow-xl"
+            >
               <div className="flex items-center justify-between">
-                <h3 className="font-semibold">Duração do quadro {frameNumber}</h3>
+                <h3 className="font-semibold">Quadro {frameNumber}</h3>
                 <output className="tabular-nums text-muted">{duration}x</output>
               </div>
-              <div className="flex items-center gap-1">
-                <MiniButton
-                  aria-label="Diminuir duração"
-                  disabled={isPlaying || duration <= 1}
-                  onClick={() => setDuration(duration - 1)}
-                >
-                  <Minus size={14} />
-                </MiniButton>
-                {EXPOSURE_PRESETS.map((preset) => (
-                  <MiniButton
+              <input
+                type="range"
+                min={1}
+                max={24}
+                step={1}
+                value={duration}
+                aria-label="Duração do quadro"
+                disabled={isPlaying}
+                onChange={(event) =>
+                  setDuration(Number(event.currentTarget.value))
+                }
+                className="mt-3 w-full"
+              />
+              <div className="mt-3 grid grid-cols-3 gap-1">
+                {HOLD_PRESETS.map((preset) => (
+                  <button
                     key={preset}
-                    isActive={duration === preset}
+                    type="button"
                     disabled={isPlaying}
                     onClick={() => setDuration(preset)}
-                    className="flex-1"
+                    className={`h-8 rounded-lg border text-xs tabular-nums disabled:opacity-40 ${
+                      duration === preset
+                        ? "border-accent/40 bg-accent-soft text-accent"
+                        : "border-line bg-surface-2 text-muted"
+                    }`}
                   >
                     {preset}x
-                  </MiniButton>
+                  </button>
                 ))}
-                <MiniButton
-                  aria-label="Aumentar duração"
-                  disabled={isPlaying || duration >= 24}
-                  onClick={() => setDuration(duration + 1)}
-                >
-                  <Plus size={14} />
-                </MiniButton>
               </div>
-              <p className="text-xs text-muted">
+              <p className="mt-3 text-xs text-muted">
                 Este quadro fica {(duration / fps).toFixed(2)} s na tela.
               </p>
-            </section>
-          </motion.div>
-        )}
-      </AnimatePresence>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
     </div>
   );
 }

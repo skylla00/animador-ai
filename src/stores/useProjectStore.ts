@@ -22,6 +22,7 @@ interface ProjectState {
   activeFrameIndex: number;
   fps: number;
   isPlaying: boolean;
+  loopEnabled: boolean;
   onionSkinEnabled: boolean;
   setCanvasSize: (width: number, height: number) => void;
   addLayer: () => void;
@@ -40,6 +41,7 @@ interface ProjectState {
   setActiveFrameDuration: (duration: number) => void;
   setFps: (fps: number) => void;
   setIsPlaying: (isPlaying: boolean) => void;
+  toggleLoop: () => void;
   toggleOnionSkin: () => void;
 }
 
@@ -68,6 +70,7 @@ export const useProjectStore = create<ProjectState>((set) => ({
   activeFrameIndex: 0,
   fps: 12,
   isPlaying: false,
+  loopEnabled: true,
   onionSkinEnabled: true,
   setCanvasSize: (canvasWidth, canvasHeight) =>
     set({ canvasWidth, canvasHeight }),
@@ -180,7 +183,13 @@ export const useProjectStore = create<ProjectState>((set) => ({
     }),
   duplicateCurrentFrame: () =>
     set((state) => {
-      const frame = { id: createNextFrameId(state.frames), duration: 1 };
+      const activeFrame = state.frames[state.activeFrameIndex];
+      if (!activeFrame) return state;
+
+      const frame = {
+        id: createNextFrameId(state.frames),
+        duration: activeFrame.duration,
+      };
       const frames = [...state.frames];
       frames.splice(state.activeFrameIndex + 1, 0, frame);
       return { frames, activeFrameIndex: state.activeFrameIndex + 1 };
@@ -236,6 +245,8 @@ export const useProjectStore = create<ProjectState>((set) => ({
         : state.fps,
     })),
   setIsPlaying: (isPlaying) => set({ isPlaying }),
+  toggleLoop: () =>
+    set((state) => ({ loopEnabled: !state.loopEnabled })),
   toggleOnionSkin: () =>
     set((state) => ({ onionSkinEnabled: !state.onionSkinEnabled })),
 }));
