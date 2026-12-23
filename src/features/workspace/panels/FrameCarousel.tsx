@@ -13,7 +13,22 @@ export default function FrameCarousel({ onSelectFrame }: FrameCarouselProps) {
   const frames = useProjectStore((state) => state.frames);
   const activeFrameIndex = useProjectStore((state) => state.activeFrameIndex);
   const fps = useProjectStore((state) => state.fps);
-  const scrollRef = useRef<HTMLDivElement>(null);
+    const scrollRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const container = scrollRef.current;
+    if (!container) return;
+
+    const handleWheel = (event: WheelEvent) => {
+      if (event.ctrlKey || Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
+      event.preventDefault();
+      container.scrollLeft += event.deltaY;
+    };
+
+    container.addEventListener("wheel", handleWheel, { passive: false });
+    return () => container.removeEventListener("wheel", handleWheel);
+  }, []);
+
   const isScrubbingRef = useRef(false);
   const [visibleWidth, setVisibleWidth] = useState(0);
 
