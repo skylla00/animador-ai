@@ -1,0 +1,530 @@
+diff --git a/src/features/canvas/DrawingCanvas.tsx b/src/features/canvas/DrawingCanvas.tsx
+index fe0baab..3257871 100644
+--- a/src/features/canvas/DrawingCanvas.tsx
++++ b/src/features/canvas/DrawingCanvas.tsx
+@@ -29,7 +29,7 @@ export default function DrawingCanvas({ engine }: DrawingCanvasProps) {
+     // então as barras retráteis liberam a tela inteira sem números fixos.
+     <section
+       aria-label="Área de desenho"
+-      className="flex min-h-0 min-w-0 flex-1 items-center justify-center overflow-hidden p-4 [container-type:size]"
++      className="flex min-h-0 min-w-0 flex-1 items-center justify-center overflow-hidden p-6 [container-type:size]"
+     >
+       <div
+         ref={wrapperRef}
+@@ -39,7 +39,7 @@ export default function DrawingCanvas({ engine }: DrawingCanvasProps) {
+         onPointerCancel={handlePointerCancel}
+         onWheel={handleWheel}
+         onContextMenu={(event) => event.preventDefault()}
+-        className="relative touch-none bg-white shadow-xl ring-1 ring-black/10"
++        className="relative touch-none bg-white"
+         style={{
+           width: `min(100cqw, calc(100cqh * ${canvasWidth} / ${canvasHeight}))`,
+           maxHeight: "100cqh",
+diff --git a/src/features/workspace/WorkspaceLayout.tsx b/src/features/workspace/WorkspaceLayout.tsx
+index 4aee210..8da1fc3 100644
+--- a/src/features/workspace/WorkspaceLayout.tsx
++++ b/src/features/workspace/WorkspaceLayout.tsx
+@@ -1,18 +1,13 @@
+-import {
+-  useEffect,
+-  useLayoutEffect,
+-  useRef,
+-  useState,
+-  useSyncExternalStore,
+-} from "react";
+-import { RotateCcw } from "lucide-react";
++import { useEffect, useRef } from "react";
+ import DrawingCanvas from "../canvas/DrawingCanvas";
+ import type { useCanvasEngine } from "../canvas/useCanvasEngine";
+-import { useBrushStore } from "../../stores/useBrushStore";
+ import { useLayoutStore } from "../../stores/useLayoutStore";
+ import RetractableBar from "./RetractableBar";
+ import TimelinePanel from "./panels/TimelinePanel";
+ import TopToolbar from "./toolbar/TopToolbar";
++import BrushControls from "./canvas-controls/BrushControls";
++import ZoomControls from "./canvas-controls/ZoomControls";
++import { useExpandedWorkspaceHeight } from "./canvas-controls/useExpandedWorkspaceHeight";
+ 
+ interface WorkspaceLayoutProps {
+   engine: ReturnType<typeof useCanvasEngine>;
+@@ -20,7 +15,7 @@ interface WorkspaceLayoutProps {
+ 
+ export default function WorkspaceLayout({ engine }: WorkspaceLayoutProps) {
+   const mainRef = useRef<HTMLElement>(null);
+-  const [expandedWorkspaceHeight, setExpandedWorkspaceHeight] = useState<number>();
++  const expandedWorkspaceHeight = useExpandedWorkspaceHeight(mainRef);
+   const isToolbarOpen = useLayoutStore((state) => state.isToolbarOpen);
+   const isTimelineOpen = useLayoutStore((state) => state.isTimelineOpen);
+   const theme = useLayoutStore((state) => state.theme);
+@@ -31,34 +26,6 @@ export default function WorkspaceLayout({ engine }: WorkspaceLayoutProps) {
+     document.documentElement.classList.toggle("dark", theme === "dark");
+   }, [theme]);
+ 
+-  useLayoutEffect(() => {
+-    const main = mainRef.current;
+-    const toolbar = main?.querySelector<HTMLElement>(
+-      '[aria-label="barra de ferramentas"]',
+-    );
+-    const timeline = main?.querySelector<HTMLElement>(
+-      '[aria-label="barra de animação"]',
+-    );
+-    if (!main || !toolbar || !timeline) return;
+-
+-    const updateExpandedHeight = () => {
+-      const height = Math.max(
+-        0,
+-        main.clientHeight - toolbar.scrollHeight - timeline.scrollHeight,
+-      );
+-      setExpandedWorkspaceHeight((current) =>
+-        current === height ? current : height,
+-      );
+-    };
+-
+-    updateExpandedHeight();
+-    const observer = new ResizeObserver(updateExpandedHeight);
+-    observer.observe(main);
+-    observer.observe(toolbar);
+-    observer.observe(timeline);
+-    return () => observer.disconnect();
+-  }, []);
+-
+   return (
+     <main
+       ref={mainRef}
+@@ -73,10 +40,10 @@ export default function WorkspaceLayout({ engine }: WorkspaceLayoutProps) {
+         <TopToolbar engine={engine} />
+       </RetractableBar>
+ 
+-      <div className="relative flex min-h-0 min-w-0 flex-1">
++      <div className="canvas-dots relative flex min-h-0 min-w-0 flex-1">
+         <aside
+           aria-label="Controles de tamanho e opacidade do pincel"
+-          className="pointer-events-none absolute left-1 top-1/2 z-10 flex w-12 -translate-y-1/2 flex-col items-center py-3"
++          className="pointer-events-none absolute left-0 top-1/2 z-10 flex w-20 -translate-y-1/2 flex-col items-center justify-center gap-10 py-6"
+           style={{ height: expandedWorkspaceHeight }}
+         >
+           <BrushControls />
+@@ -84,7 +51,7 @@ export default function WorkspaceLayout({ engine }: WorkspaceLayoutProps) {
+         <DrawingCanvas engine={engine} />
+         <aside
+           aria-label="Controles de zoom do canvas"
+-          className="absolute right-1 top-1/2 z-10 flex w-12 -translate-y-1/2 flex-col items-center gap-3 py-3"
++          className="pointer-events-none absolute right-0 top-1/2 z-10 flex w-20 -translate-y-1/2 flex-col items-center justify-center py-6"
+           style={{ height: expandedWorkspaceHeight }}
+         >
+           <ZoomControls engine={engine} />
+@@ -109,134 +76,3 @@ export default function WorkspaceLayout({ engine }: WorkspaceLayoutProps) {
+     </main>
+   );
+ }
+-
+-function BrushControls() {
+-  const isEraserActive = useBrushStore((state) => state.activeTool === "eraser");
+-  const size = useBrushStore((state) =>
+-    isEraserActive ? state.eraserSize : state.brushSize,
+-  );
+-  const setSize = useBrushStore((state) =>
+-    isEraserActive ? state.setEraserSize : state.setBrushSize,
+-  );
+-  const activeBrushId = useBrushStore((state) => state.activeBrushId);
+-  const opacity = useBrushStore(
+-    (state) =>
+-      isEraserActive
+-        ? state.eraserOpacity
+-        : state.brushOpacities[state.activeBrushId],
+-  );
+-  const setOpacity = useBrushStore((state) =>
+-    isEraserActive ? state.setEraserOpacity : state.setBrushOpacity,
+-  );
+-  const sizeLabel = isEraserActive
+-    ? "Tamanho da borracha"
+-    : `Tamanho do pincel ${activeBrushId}`;
+-  const opacityLabel = isEraserActive
+-    ? "Opacidade da borracha"
+-    : `Opacidade do pincel ${activeBrushId}`;
+-
+-  return (
+-    <>
+-      <BrushSlider
+-        value={size}
+-        min={1}
+-        max={64}
+-        unit="px"
+-        ariaLabel={sizeLabel}
+-        onChange={setSize}
+-      />
+-      <BrushSlider
+-        value={opacity}
+-        min={0}
+-        max={100}
+-        unit="%"
+-        ariaLabel={opacityLabel}
+-        onChange={setOpacity}
+-      />
+-    </>
+-  );
+-}
+-
+-interface BrushSliderProps {
+-  value: number;
+-  min: number;
+-  max: number;
+-  unit: string;
+-  ariaLabel: string;
+-  onChange: (value: number) => void;
+-}
+-
+-function BrushSlider({
+-  value,
+-  min,
+-  max,
+-  unit,
+-  ariaLabel,
+-  onChange,
+-}: BrushSliderProps) {
+-  return (
+-    <div className="pointer-events-none flex min-h-0 w-full flex-1 flex-col items-center gap-2">
+-      <output
+-        aria-label={`${ariaLabel} atual`}
+-        className="text-[10px] font-medium tabular-nums text-muted"
+-      >
+-        {Math.round(value)}
+-        {unit}
+-      </output>
+-      <input
+-        type="range"
+-        min={min}
+-        max={max}
+-        step={1}
+-        value={value}
+-        aria-label={ariaLabel}
+-        aria-orientation="vertical"
+-        aria-valuetext={`${Math.round(value)}${unit}`}
+-        onChange={(event) => onChange(Number(event.currentTarget.value))}
+-        className="pointer-events-auto min-h-0 w-4 flex-1 cursor-pointer accent-fg"
+-        style={{ writingMode: "vertical-lr", direction: "rtl" }}
+-      />
+-    </div>
+-  );
+-}
+-
+-function ZoomControls({ engine }: WorkspaceLayoutProps) {
+-  const zoomPercent = useSyncExternalStore(
+-    engine.subscribeToZoom,
+-    engine.getZoomPercent,
+-    engine.getZoomPercent,
+-  );
+-
+-  return (
+-    <>
+-      <output
+-        aria-label="Zoom atual"
+-        className="text-[10px] font-medium tabular-nums text-muted"
+-      >
+-        {Math.round(zoomPercent)}%
+-      </output>
+-      <input
+-        type="range"
+-        min={0.2}
+-        max={8}
+-        step={0.01}
+-        value={zoomPercent / 100}
+-        aria-label="Zoom do canvas"
+-        aria-orientation="vertical"
+-        aria-valuetext={`${Math.round(zoomPercent)}%`}
+-        onChange={(event) => engine.setZoom(Number(event.currentTarget.value))}
+-        className="min-h-0 w-4 flex-1 cursor-pointer accent-fg"
+-        style={{ writingMode: "vertical-lr", direction: "rtl" }}
+-      />
+-      <button
+-        type="button"
+-        onClick={engine.resetView}
+-        aria-label="Centralizar canvas e restaurar zoom para 100%"
+-        title="Centralizar canvas (100%)"
+-        className="flex h-8 w-8 shrink-0 items-center justify-center text-muted transition-colors hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg"
+-      >
+-        <RotateCcw size={15} aria-hidden="true" />
+-      </button>
+-    </>
+-  );
+-}
+diff --git a/src/features/workspace/canvas-controls/BrushControls.tsx b/src/features/workspace/canvas-controls/BrushControls.tsx
+new file mode 100644
+index 0000000..7111929
+--- /dev/null
++++ b/src/features/workspace/canvas-controls/BrushControls.tsx
+@@ -0,0 +1,54 @@
++import { useBrushStore } from "../../../stores/useBrushStore";
++import VerticalSlider from "./VerticalSlider";
++
++export default function BrushControls() {
++  const isEraserActive = useBrushStore(
++    (state) => state.activeTool === "eraser",
++  );
++  const size = useBrushStore((state) =>
++    isEraserActive ? state.eraserSize : state.brushSize,
++  );
++  const setSize = useBrushStore((state) =>
++    isEraserActive ? state.setEraserSize : state.setBrushSize,
++  );
++  const activeBrushId = useBrushStore((state) => state.activeBrushId);
++  const opacity = useBrushStore((state) =>
++    isEraserActive
++      ? state.eraserOpacity
++      : state.brushOpacities[state.activeBrushId],
++  );
++  const setOpacity = useBrushStore((state) =>
++    isEraserActive ? state.setEraserOpacity : state.setBrushOpacity,
++  );
++  const sizeLabel = isEraserActive
++    ? "Tamanho da borracha"
++    : `Tamanho do pincel ${activeBrushId}`;
++  const opacityLabel = isEraserActive
++    ? "Opacidade da borracha"
++    : `Opacidade do pincel ${activeBrushId}`;
++
++  return (
++    <>
++      <VerticalSlider
++        className="max-h-[236px] flex-1"
++        caption="Tamanho"
++        valueLabel={`${Math.round(size)}px`}
++        ariaLabel={sizeLabel}
++        value={size}
++        min={1}
++        max={64}
++        onChange={setSize}
++      />
++      <VerticalSlider
++        className="max-h-[236px] flex-1"
++        caption="Opacidade"
++        valueLabel={`${Math.round(opacity)}%`}
++        ariaLabel={opacityLabel}
++        value={opacity}
++        min={0}
++        max={100}
++        onChange={setOpacity}
++      />
++    </>
++  );
++}
+diff --git a/src/features/workspace/canvas-controls/VerticalSlider.tsx b/src/features/workspace/canvas-controls/VerticalSlider.tsx
+new file mode 100644
+index 0000000..c23bee5
+--- /dev/null
++++ b/src/features/workspace/canvas-controls/VerticalSlider.tsx
+@@ -0,0 +1,64 @@
++interface VerticalSliderProps {
++  caption: string;
++  valueLabel: string;
++  ariaLabel: string;
++  value: number;
++  min: number;
++  max: number;
++  step?: number;
++  className?: string;
++  onChange: (value: number) => void;
++}
++
++const THUMB = 15;
++
++// O desenho é feito com divs; o input nativo fica invisível por cima
++// e cuida do arraste, do teclado e da acessibilidade.
++export default function VerticalSlider({
++  caption,
++  valueLabel,
++  ariaLabel,
++  value,
++  min,
++  max,
++  step = 1,
++  className = "",
++  onChange,
++}: VerticalSliderProps) {
++  const ratio = Math.min(1, Math.max(0, (value - min) / (max - min)));
++  const offset = `calc((100% - ${THUMB}px) * ${ratio})`;
++
++  return (
++    <div
++      className={`flex min-h-0 w-full flex-col items-center gap-2 ${className}`}
++    >
++      <output className="text-[13px] leading-4 tabular-nums text-fg">
++        {valueLabel}
++      </output>
++      <div className="pointer-events-auto relative min-h-0 w-[15px] flex-1">
++        <input
++          type="range"
++          min={min}
++          max={max}
++          step={step}
++          value={value}
++          aria-label={ariaLabel}
++          aria-orientation="vertical"
++          aria-valuetext={valueLabel}
++          onChange={(event) => onChange(Number(event.currentTarget.value))}
++          className="vertical-range peer absolute inset-0 z-10 h-full w-full cursor-pointer opacity-0"
++        />
++        <div className="absolute inset-0 rounded-full bg-track peer-focus-visible:outline-2 peer-focus-visible:outline-accent" />
++        <div
++          className="absolute inset-x-0 bottom-0 rounded-full bg-surface-2"
++          style={{ height: `calc(${offset} + ${THUMB}px)` }}
++        />
++        <div
++          className="absolute left-0 h-[15px] w-[15px] rounded-full border border-line bg-surface-2 shadow-md"
++          style={{ bottom: offset }}
++        />
++      </div>
++      <span className="text-xs leading-4 text-muted">{caption}</span>
++    </div>
++  );
++}
+diff --git a/src/features/workspace/canvas-controls/ZoomControls.tsx b/src/features/workspace/canvas-controls/ZoomControls.tsx
+new file mode 100644
+index 0000000..fb98f35
+--- /dev/null
++++ b/src/features/workspace/canvas-controls/ZoomControls.tsx
+@@ -0,0 +1,41 @@
++import { useSyncExternalStore } from "react";
++import { RotateCcw } from "lucide-react";
++import type { useCanvasEngine } from "../../canvas/useCanvasEngine";
++import VerticalSlider from "./VerticalSlider";
++
++interface ZoomControlsProps {
++  engine: ReturnType<typeof useCanvasEngine>;
++}
++
++export default function ZoomControls({ engine }: ZoomControlsProps) {
++  const zoomPercent = useSyncExternalStore(
++    engine.subscribeToZoom,
++    engine.getZoomPercent,
++    engine.getZoomPercent,
++  );
++
++  return (
++    <>
++      <VerticalSlider
++        className="h-[308px] shrink"
++        caption="Zoom"
++        valueLabel={`${Math.round(zoomPercent)}%`}
++        ariaLabel="Zoom do canvas"
++        value={zoomPercent / 100}
++        min={0.2}
++        max={8}
++        step={0.01}
++        onChange={engine.setZoom}
++      />
++      <button
++        type="button"
++        onClick={engine.resetView}
++        aria-label="Centralizar canvas e restaurar zoom para 100%"
++        title="Centralizar canvas (100%)"
++        className="pointer-events-auto mt-9 flex h-8 w-8 shrink-0 items-center justify-center text-fg hover:text-accent focus-visible:outline-2 focus-visible:outline-accent"
++      >
++        <RotateCcw size={20} strokeWidth={1.5} aria-hidden="true" />
++      </button>
++    </>
++  );
++}
+diff --git a/src/features/workspace/canvas-controls/useExpandedWorkspaceHeight.ts b/src/features/workspace/canvas-controls/useExpandedWorkspaceHeight.ts
+new file mode 100644
+index 0000000..3060486
+--- /dev/null
++++ b/src/features/workspace/canvas-controls/useExpandedWorkspaceHeight.ts
+@@ -0,0 +1,41 @@
++import { useLayoutEffect, useState } from "react";
++import type { RefObject } from "react";
++
++// Altura da área de desenho com as barras abertas: os controles laterais
++// não mudam de tamanho quando uma barra é recolhida.
++export function useExpandedWorkspaceHeight(
++  mainRef: RefObject<HTMLElement | null>,
++) {
++  const [expandedWorkspaceHeight, setExpandedWorkspaceHeight] =
++    useState<number>();
++
++  useLayoutEffect(() => {
++    const main = mainRef.current;
++    const toolbar = main?.querySelector<HTMLElement>(
++      '[aria-label="barra de ferramentas"]',
++    );
++    const timeline = main?.querySelector<HTMLElement>(
++      '[aria-label="barra de animação"]',
++    );
++    if (!main || !toolbar || !timeline) return;
++
++    const updateExpandedHeight = () => {
++      const height = Math.max(
++        0,
++        main.clientHeight - toolbar.scrollHeight - timeline.scrollHeight,
++      );
++      setExpandedWorkspaceHeight((current) =>
++        current === height ? current : height,
++      );
++    };
++
++    updateExpandedHeight();
++    const observer = new ResizeObserver(updateExpandedHeight);
++    observer.observe(main);
++    observer.observe(toolbar);
++    observer.observe(timeline);
++    return () => observer.disconnect();
++  }, [mainRef]);
++
++  return expandedWorkspaceHeight;
++}
+diff --git a/src/index.css b/src/index.css
+index 4e21bcc..fb68722 100644
+--- a/src/index.css
++++ b/src/index.css
+@@ -15,6 +15,7 @@
+   --color-accent: var(--c-accent);
+   --color-accent-soft: var(--c-accent-soft);
+   --color-danger: var(--c-danger);
++  --color-track: var(--c-track);
+   --font-sans:
+     -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui,
+     sans-serif;
+@@ -32,6 +33,9 @@
+   --c-accent: #0a6cf5;
+   --c-accent-soft: #e5efff;
+   --c-danger: #e0352b;
++  --c-track: #d2d2d5;
++  --c-canvas-bg: #ececee;
++  --c-dot: #c6c6ca;
+ }
+ 
+ .dark {
+@@ -46,6 +50,9 @@
+   --c-accent: #3d8bff;
+   --c-accent-soft: #263f5e;
+   --c-danger: #ff6b61;
++  --c-track: #5a5a60;
++  --c-canvas-bg: #2c2c2f;
++  --c-dot: #48484d;
+ }
+ 
+ html,
+@@ -94,3 +101,23 @@ input[type="range"] {
+   background: var(--c-fg);
+   box-shadow: 0 0 0 1px var(--c-line);
+ }
++
++/* Fundo pontilhado em volta do papel. */
++.canvas-dots {
++  background-color: var(--c-canvas-bg);
++  background-image: radial-gradient(var(--c-dot) 1.5px, transparent 1.5px);
++  background-size: 21.5px 21.5px;
++}
++
++.vertical-range {
++  appearance: none;
++  margin: 0;
++  writing-mode: vertical-lr;
++  direction: rtl;
++}
++
++.vertical-range::-webkit-slider-thumb {
++  appearance: none;
++  width: 15px;
++  height: 15px;
++}

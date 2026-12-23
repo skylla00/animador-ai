@@ -29,7 +29,7 @@ export default function DrawingCanvas({ engine }: DrawingCanvasProps) {
     // então as barras retráteis liberam a tela inteira sem números fixos.
     <section
       aria-label="Área de desenho"
-      className="flex min-h-0 min-w-0 flex-1 items-center justify-center overflow-hidden p-4 [container-type:size]"
+      className="flex min-h-0 min-w-0 flex-1 items-center justify-center overflow-hidden p-6 [container-type:size]"
     >
       <div
         ref={wrapperRef}
@@ -39,7 +39,7 @@ export default function DrawingCanvas({ engine }: DrawingCanvasProps) {
         onPointerCancel={handlePointerCancel}
         onWheel={handleWheel}
         onContextMenu={(event) => event.preventDefault()}
-        className="relative touch-none bg-white shadow-xl ring-1 ring-black/10"
+        className="relative touch-none bg-white"
         style={{
           width: `min(100cqw, calc(100cqh * ${canvasWidth} / ${canvasHeight}))`,
           maxHeight: "100cqh",
