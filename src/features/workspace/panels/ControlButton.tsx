@@ -36,7 +36,7 @@ export default function ControlButton({
       whileHover={disabled ? undefined : { y: -1 }}
       whileTap={disabled ? undefined : { scale: 0.94 }}
       transition={{ duration: 0.12 }}
-      className={`inline-flex items-center justify-center h-[52px] w-[52px] shrink-0 rounded-xl border transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${style}`}
+      className={`inline-flex items-center justify-center h-[38px] w-[38px] [&>svg]:size-4 shrink-0 rounded-lg border transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${style}`}
     >
       {children}
     </motion.button>

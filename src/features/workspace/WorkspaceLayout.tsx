@@ -24,13 +24,13 @@ export default function WorkspaceLayout({ engine }: WorkspaceLayoutProps) {
   }, [theme]);
 
   return (
-    <main className="relative h-dvh w-screen overflow-hidden bg-app text-fg">
-      <div className="canvas-dots fixed inset-0 flex">
+    <main className="relative flex h-dvh w-screen flex-col overflow-hidden bg-app text-fg">
+      <div className="canvas-dots flex min-h-0 min-w-0 flex-1">
         <DrawingCanvas engine={engine} />
       </div>
       <BrushPill />
 
-      <div data-bar="top" className="absolute inset-x-0 top-0 z-30">
+      <div data-bar="top" className="relative z-30 order-first shrink-0">
       <RetractableBar
         edge="top"
         label="barra de ferramentas"
@@ -41,7 +41,7 @@ export default function WorkspaceLayout({ engine }: WorkspaceLayoutProps) {
       </RetractableBar>
       </div>
 
-      <div data-bar="bottom" className="absolute inset-x-0 bottom-0 z-30">
+      <div data-bar="bottom" className="relative z-30 shrink-0">
         <CameraHud engine={engine} />
       <RetractableBar
         edge="bottom"

@@ -24,7 +24,7 @@ interface TopToolbarProps {
 }
 
 function Divider() {
-  return <span aria-hidden="true" className="mx-1.5 h-8 w-px bg-line" />;
+  return <span aria-hidden="true" className="mx-1.5 h-7 w-px bg-line" />;
 }
 
 export default function TopToolbar({ engine }: TopToolbarProps) {
@@ -40,7 +40,7 @@ export default function TopToolbar({ engine }: TopToolbarProps) {
     <div
       role="toolbar"
       aria-label="Ferramentas de desenho"
-      className="flex flex-wrap items-center gap-0.5 px-4 py-2"
+      className="flex flex-wrap items-center gap-0.5 px-4 py-1"
     >
       <BrushTool
         tool="brush"

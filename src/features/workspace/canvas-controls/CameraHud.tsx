@@ -3,7 +3,7 @@ import { FlipHorizontal2, Grid3x3, Maximize, Minus, Plus, RotateCcw } from "luci
 import type { useCanvasEngine } from "../../canvas/useCanvasEngine";
 import "./camera.css";
 
-const button = "flex h-9 min-w-9 items-center justify-center gap-1 rounded-lg px-2 text-xs hover:text-accent";
+const button = "flex h-7 min-w-7 items-center justify-center gap-1 rounded-md px-1.5 text-[11px] hover:text-accent [&>svg]:size-3.5";
 
 export default function CameraHud({ engine }: { engine: ReturnType<typeof useCanvasEngine> }) {
   const { subscribeToZoom: subscribe, camera } = engine;

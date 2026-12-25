@@ -128,7 +128,7 @@ export default function FrameCarousel({ onSelectFrame }: FrameCarouselProps) {
     <div className="w-full min-w-0 overflow-hidden rounded-xl border border-line bg-hover">
       <div
         ref={scrollRef}
-        className="mx-3 overflow-x-auto overflow-y-hidden pb-1.5"
+        className="mx-3 overflow-x-auto overflow-y-hidden"
         style={{ scrollbarWidth: "thin" }}
       >
         <div style={{ width: trackWidth }}>
@@ -150,7 +150,7 @@ export default function FrameCarousel({ onSelectFrame }: FrameCarouselProps) {
             }}
           />
 
-          <div role="group" aria-label="Quadros" className="relative h-[82px]">
+          <div role="group" aria-label="Quadros" className="relative h-[54px]">
             {frames.map((frame, index) => (
               <div
                 key={frame.id}

@@ -15,7 +15,7 @@ export default function TimelineRuler({
   return (
     <div
       {...props}
-      className="relative h-8 cursor-col-resize touch-none select-none"
+      className="relative h-6 cursor-col-resize touch-none select-none"
     >
       {Array.from({ length: tickCount + 1 }, (_, tick) => {
         const isSecond = tick % fps === 0;
@@ -36,7 +36,7 @@ export default function TimelineRuler({
             </span>
             <span
               className={`absolute bottom-0 left-0 ${
-                isSecond ? "h-6 w-0.5 bg-accent" : "h-2 w-px bg-muted/60"
+                isSecond ? "h-5 w-0.5 bg-accent" : "h-1 w-px bg-muted/60"
               }`}
             />
           </span>

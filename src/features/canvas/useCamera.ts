@@ -76,16 +76,7 @@ export function useCamera(wrapperRef: RefObject<HTMLDivElement | null>) {
   const getZoomPercent = useCallback(() => camera.zoom * pixelRatio() * 100, []);
   const zoomIn = useCallback(() => setZoom(camera.zoom * 1.2), [setZoom]);
   const zoomOut = useCallback(() => setZoom(camera.zoom / 1.2), [setZoom]);
-  // Ajusta a folha ao espaço livre real entre as barras.
-  const resetView = useCallback(() => {
-    const el = wrapperRef.current;
-    if (!el) return;
-    const bar = (edge: string) => document.querySelector(`[data-bar="${edge}"]`)?.getBoundingClientRect().height ?? 0;
-    const top = bar("top");
-    const bottom = bar("bottom");
-    const zoom = Math.min((window.innerWidth - 200) / el.offsetWidth, (window.innerHeight - top - bottom - 64) / el.offsetHeight);
-    update({ x: 0, y: (top - bottom) / 2, zoom: clamp(zoom, 0.1, 16), rotation: 0 });
-  }, [update, wrapperRef]);
+  const resetView = useCallback(() => update({ x: 0, y: 0, zoom: 1, rotation: 0 }), [update]);
   const controls = {
     getRotation: useCallback(() => Math.round(camera.rotation), []),
     getFlipped: useCallback(() => camera.flipped, []),
@@ -163,10 +154,14 @@ export function useCamera(wrapperRef: RefObject<HTMLDivElement | null>) {
       cursor();
     };
     const firstFit = window.setTimeout(resetView, 150);
+    // Recalcula limites e o percentual quando uma barra abre ou recolhe.
+    const observer = new ResizeObserver(() => update({}));
+    if (wrapperRef.current) observer.observe(wrapperRef.current);
     window.addEventListener("keydown", down);
     window.addEventListener("keyup", up);
     window.addEventListener("blur", up);
     return () => {
+      observer.disconnect();
       window.clearTimeout(firstFit);
       window.removeEventListener("keydown", down);
       window.removeEventListener("keyup", up);

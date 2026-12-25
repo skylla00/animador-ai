@@ -16,7 +16,7 @@ export default function BrushPill() {
 
   return (
     <div className="absolute left-4 top-1/2 z-20 -translate-y-1/2 text-fg" onKeyDown={(e) => e.key === "Escape" && setOpen(false)}>
-      <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} aria-label="Ajustes do pincel" className="flex w-13 flex-col items-center gap-2 rounded-2xl border border-line bg-surface py-3 text-xs shadow-lg">
+      <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} aria-label="Ajustes do pincel" className="flex w-11 flex-col items-center gap-1 rounded-xl border border-line bg-surface py-2 text-[11px] shadow-lg">
         <span className="flex h-5 items-center"><span className="rounded-full bg-current" style={{ width: dot, height: dot }} /></span>
         {Math.round(size)} px
         <span className="mt-2 h-5 w-5 rounded-full bg-current" style={{ opacity: opacity / 100 }} />
