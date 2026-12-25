@@ -1,0 +1,13 @@
+[data-guide="thirds"]::after,
+[data-guide="grid"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  background-image:
+    linear-gradient(to right, rgb(59 130 246 / 0.3) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(59 130 246 / 0.3) 1px, transparent 1px);
+}
+[data-guide="thirds"]::after { background-size: 33.333% 33.333%; }
+[data-guide="grid"]::after { background-size: 6.25% 11.111%; }

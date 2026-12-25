@@ -1,21 +1,18 @@
-import { useEffect, useRef } from "react";
+import { useEffect } from "react";
 import DrawingCanvas from "../canvas/DrawingCanvas";
 import type { useCanvasEngine } from "../canvas/useCanvasEngine";
 import { useLayoutStore } from "../../stores/useLayoutStore";
 import RetractableBar from "./RetractableBar";
 import TimelinePanel from "./panels/TimelinePanel";
 import TopToolbar from "./toolbar/TopToolbar";
-import BrushControls from "./canvas-controls/BrushControls";
-import ZoomControls from "./canvas-controls/ZoomControls";
-import { useExpandedWorkspaceHeight } from "./canvas-controls/useExpandedWorkspaceHeight";
+import BrushPill from "./canvas-controls/BrushPill";
+import CameraHud from "./canvas-controls/CameraHud";
 
 interface WorkspaceLayoutProps {
   engine: ReturnType<typeof useCanvasEngine>;
 }
 
 export default function WorkspaceLayout({ engine }: WorkspaceLayoutProps) {
-  const mainRef = useRef<HTMLElement>(null);
-  const expandedWorkspaceHeight = useExpandedWorkspaceHeight(mainRef);
   const isToolbarOpen = useLayoutStore((state) => state.isToolbarOpen);
   const isTimelineOpen = useLayoutStore((state) => state.isTimelineOpen);
   const theme = useLayoutStore((state) => state.theme);
@@ -27,10 +24,13 @@ export default function WorkspaceLayout({ engine }: WorkspaceLayoutProps) {
   }, [theme]);
 
   return (
-    <main
-      ref={mainRef}
-      className="flex h-dvh w-screen flex-col overflow-hidden bg-app text-fg"
-    >
+    <main className="relative h-dvh w-screen overflow-hidden bg-app text-fg">
+      <div className="canvas-dots fixed inset-0 flex">
+        <DrawingCanvas engine={engine} />
+      </div>
+      <BrushPill />
+
+      <div data-bar="top" className="absolute inset-x-0 top-0 z-30">
       <RetractableBar
         edge="top"
         label="barra de ferramentas"
@@ -39,25 +39,10 @@ export default function WorkspaceLayout({ engine }: WorkspaceLayoutProps) {
       >
         <TopToolbar engine={engine} />
       </RetractableBar>
-
-      <div className="canvas-dots relative flex min-h-0 min-w-0 flex-1">
-        <aside
-          aria-label="Controles de tamanho e opacidade do pincel"
-          className="pointer-events-none absolute left-0 top-1/2 z-10 flex w-20 -translate-y-1/2 flex-col items-center justify-center gap-10 py-6"
-          style={{ height: expandedWorkspaceHeight }}
-        >
-          <BrushControls />
-        </aside>
-        <DrawingCanvas engine={engine} />
-        <aside
-          aria-label="Controles de zoom do canvas"
-          className="pointer-events-none absolute right-0 top-1/2 z-10 flex w-20 -translate-y-1/2 flex-col items-center justify-center py-6"
-          style={{ height: expandedWorkspaceHeight }}
-        >
-          <ZoomControls engine={engine} />
-        </aside>
       </div>
 
+      <div data-bar="bottom" className="absolute inset-x-0 bottom-0 z-30">
+        <CameraHud engine={engine} />
       <RetractableBar
         edge="bottom"
         label="barra de animação"
@@ -73,6 +58,7 @@ export default function WorkspaceLayout({ engine }: WorkspaceLayoutProps) {
           onMoveFrame={engine.moveFrame}
         />
       </RetractableBar>
+      </div>
     </main>
   );
 }
