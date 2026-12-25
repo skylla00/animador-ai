@@ -57,7 +57,7 @@ export default function AnimationSettings() {
           onClick={() =>
             setOpenPanel((panel) => (panel === "fps" ? null : "fps"))
           }
-          className={`flex h-[52px] w-[52px] flex-col items-center justify-center rounded-xl border text-xs font-semibold leading-none transition-colors ${
+          className={`flex h-[38px] w-[38px] flex-col items-center justify-center rounded-lg border text-xs font-semibold leading-none transition-colors ${
             openPanel === "fps"
               ? "border-accent/50 bg-accent-soft text-accent"
               : "border-line bg-surface text-fg hover:bg-hover"
@@ -91,7 +91,7 @@ export default function AnimationSettings() {
           onClick={() =>
             setOpenPanel((panel) => (panel === "hold" ? null : "hold"))
           }
-          className={`flex h-[52px] w-[52px] flex-col items-center justify-center rounded-xl border text-xs font-semibold leading-none transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
+          className={`flex h-[38px] w-[38px] flex-col items-center justify-center rounded-lg border text-xs font-semibold leading-none transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
             openPanel === "hold"
               ? "border-accent/50 bg-accent-soft text-accent"
               : "border-line bg-surface text-fg hover:bg-hover"

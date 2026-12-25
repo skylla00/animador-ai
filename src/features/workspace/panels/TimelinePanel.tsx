@@ -70,11 +70,11 @@ export default function TimelinePanel({
   return (
     <section
       aria-label="Timeline de animação"
-      className="flex flex-col rounded-t-xl bg-surface px-6 pt-3"
+      className="flex flex-col rounded-t-xl bg-surface px-6 pt-2"
     >
       <FrameCarousel onSelectFrame={onSelectFrame} />
 
-      <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-4 py-3">
+      <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-4 py-2">
         <TimeDisplay />
 
         <div className="flex items-center gap-3 justify-self-center">
