@@ -39,7 +39,7 @@ export default function DrawingCanvas({ engine }: DrawingCanvasProps) {
         onPointerCancel={handlePointerCancel}
         onWheel={handleWheel}
         onContextMenu={(event) => event.preventDefault()}
-        className="relative touch-none bg-white"
+        className="relative touch-none bg-white shadow-[0_8px_32px_rgb(0_0_0/0.14)]"
         style={{
           width: `min(100cqw, calc(100cqh * ${canvasWidth} / ${canvasHeight}))`,
           maxHeight: "100cqh",

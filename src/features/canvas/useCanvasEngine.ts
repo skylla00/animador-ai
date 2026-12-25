@@ -13,7 +13,7 @@ import type { CanvasPoint } from "./types";
 import { useDrawingTool } from "./useDrawingTool";
 import type { DrawingHistoryActions } from "./useDrawingTool";
 import { useSelectionTool } from "./useSelectionTool";
-import { useViewport } from "./useViewport";
+import { screenToCanvas, useCamera } from "./useCamera";
 
 type LayerSnapshot = { layerId: string; imageData: ImageData };
 const HISTORY_LIMIT = 30;
@@ -80,11 +80,7 @@ export function useCanvasEngine() {
 
   const getCanvasPoint = useCallback(
     (event: ReactPointerEvent<HTMLDivElement>): CanvasPoint => {
-      const rect = event.currentTarget.getBoundingClientRect();
-      return {
-        x: ((event.clientX - rect.left) / rect.width) * canvasWidth,
-        y: ((event.clientY - rect.top) / rect.height) * canvasHeight,
-      };
+      return screenToCanvas(event.currentTarget, event.clientX, event.clientY, canvasWidth, canvasHeight);
     },
     [canvasHeight, canvasWidth],
   );
@@ -138,7 +134,8 @@ export function useCanvasEngine() {
     startPan,
     movePan,
     endPan,
-  } = useViewport(wrapperRef);
+    camera,
+  } = useCamera(wrapperRef);
 
   useEffect(() => {
     const onionCanvas = onionCanvasRef.current;
@@ -836,5 +833,6 @@ export function useCanvasEngine() {
     deleteFrame,
     moveFrame,
     togglePlay,
+    camera,
   };
 }
