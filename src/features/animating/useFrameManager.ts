@@ -12,7 +12,11 @@ export function useFrameManager() {
   const framePixels = useRef<Map<string, ImageData>>(new Map());
 
   const saveCurrentFramePixels = useCallback(
-    (frameId: string, layers: Layer[], layerCanvases: LayerCanvases) => {
+    (
+      frameId: string,
+      layers: readonly Layer[],
+      layerCanvases: LayerCanvases,
+    ) => {
       for (const layer of layers) {
         const canvas = layerCanvases.get(layer.id);
         if (!canvas) {
@@ -37,7 +41,7 @@ export function useFrameManager() {
   const loadFramePixels = useCallback(
     (
       frameId: string,
-      layers: Layer[],
+      layers: readonly Layer[],
       layerCanvases: LayerCanvases,
       width: number,
       height: number,
@@ -61,8 +65,24 @@ export function useFrameManager() {
     [],
   );
 
+  const getFramePixels = useCallback(
+    (frameId: string, layers: readonly Layer[]): ReadonlyMap<string, ImageData> => {
+      const pixels = new Map<string, ImageData>();
+      for (const layer of layers) {
+        const imageData = framePixels.current.get(`${frameId}:${layer.id}`);
+        if (imageData) pixels.set(layer.id, imageData);
+      }
+      return pixels;
+    },
+    [],
+  );
+
   const duplicateFramePixels = useCallback(
-    (sourceFrameId: string, targetFrameId: string, layers: Layer[]) => {
+    (
+      sourceFrameId: string,
+      targetFrameId: string,
+      layers: readonly Layer[],
+    ) => {
       for (const layer of layers) {
         const imageData = framePixels.current.get(
           `${sourceFrameId}:${layer.id}`,
@@ -84,7 +104,7 @@ export function useFrameManager() {
   );
 
   const deleteFramePixels = useCallback(
-    (frameId: string, layers: Layer[]) => {
+    (frameId: string, layers: readonly Layer[]) => {
       for (const layer of layers) {
         framePixels.current.delete(`${frameId}:${layer.id}`);
       }
@@ -105,6 +125,7 @@ export function useFrameManager() {
   return {
     saveCurrentFramePixels,
     loadFramePixels,
+    getFramePixels,
     duplicateFramePixels,
     deleteFramePixels,
     deleteLayerPixels,
