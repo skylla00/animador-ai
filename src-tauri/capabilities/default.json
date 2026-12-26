@@ -5,6 +5,8 @@
   "windows": ["main"],
   "permissions": [
     "core:default",
-    "opener:default"
+    "opener:default",
+    "fs:allow-document-read-recursive",
+    "fs:allow-document-write-recursive"
   ]
 }
