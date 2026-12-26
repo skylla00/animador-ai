@@ -90,6 +90,7 @@ src/
 │   │   ├── brushes.ts
 │   │   ├── selection.ts
 │   │   ├── types.ts
+│   │   ├── useCamera.ts
 │   │   ├── useCanvasEngine.ts
 │   │   ├── useDrawingTool.ts
 │   │   ├── useHistory.ts
@@ -101,14 +102,28 @@ src/
 │   └── workspace/
 │       ├── RetractableBar.tsx
 │       ├── WorkspaceLayout.tsx
+│       ├── canvas-controls/
+│       │   ├── BrushControls.tsx
+│       │   ├── BrushPill.tsx
+│       │   ├── CameraHud.tsx
+│       │   ├── VerticalSlider.tsx
+│       │   ├── ZoomControls.tsx
+│       │   ├── camera.css
+│       │   └── useExpandedWorkspaceHeight.ts
 │       ├── panels/
 │       │   ├── AiAssistantPanel.tsx
 │       │   ├── AnimationSettings.tsx
 │       │   ├── BrushPanel.tsx
+│       │   ├── ControlButton.tsx
 │       │   ├── FrameCard.tsx
 │       │   ├── FrameCarousel.tsx
 │       │   ├── LayersPanel.tsx
-│       │   └── TimelinePanel.tsx
+│       │   ├── SettingPopover.tsx
+│       │   ├── TimeDisplay.tsx
+│       │   ├── TimelinePanel.tsx
+│       │   ├── TimelineRuler.tsx
+│       │   ├── timeline.ts
+│       │   └── useTimelineShortcuts.ts
 │       └── toolbar/
 │           ├── BrushTool.tsx
 │           ├── ColorTool.tsx
