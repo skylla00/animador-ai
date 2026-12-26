@@ -76,6 +76,11 @@ export function useSelectionTool({
   const fillToleranceRef = useRef(useBrushStore.getState().fillTolerance);
   const transformActionRef = useRef<TransformAction>("none");
   const transformStartRef = useRef<TransformStart | null>(null);
+  const markCurrentFrameDirty = useCallback(() => {
+    const state = useProjectStore.getState();
+    const frame = state.frames[state.activeFrameIndex];
+    if (frame) state.markFrameDirty(frame.id);
+  }, []);
 
   useEffect(
     () =>
@@ -107,9 +112,11 @@ export function useSelectionTool({
     transformStartRef.current = null;
     clearSelectionOverlay();
     syncHistoryState();
+    markCurrentFrameDirty();
   }, [
     clearSelectionOverlay,
     getLayerContext,
+    markCurrentFrameDirty,
     pushUndoSnapshot,
     syncHistoryState,
   ]);
@@ -172,8 +179,14 @@ export function useSelectionTool({
     transformStartRef.current = null;
     clearSelectionOverlay();
     syncHistoryState();
+    markCurrentFrameDirty();
     return true;
-  }, [clearSelectionOverlay, pushUndoSnapshot, syncHistoryState]);
+  }, [
+    clearSelectionOverlay,
+    markCurrentFrameDirty,
+    pushUndoSnapshot,
+    syncHistoryState,
+  ]);
 
   const handleSelectionDown = useCallback(
     (event: ReactPointerEvent<HTMLDivElement>) => {
