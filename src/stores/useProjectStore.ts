@@ -1,4 +1,10 @@
 import { create } from "zustand";
+import type {
+  FrameDiskMetadata,
+  LayerDiskMetadata,
+  ProjectDiskMetadata,
+  ProjectMode,
+} from "../lib/tauri-bridge";
 
 export interface Layer {
   id: string;
@@ -14,6 +20,15 @@ export interface Frame {
 }
 
 interface ProjectState {
+  projectId: string;
+  projectTitle: string;
+  projectMode: ProjectMode;
+  projectDir: string | null;
+  isSaving: boolean;
+  lastSavedAt: number | null;
+  referenceFrameId: string | null;
+  dirtyFrameIds: Set<string>;
+  hasUnsavedChanges: boolean;
   canvasWidth: number;
   canvasHeight: number;
   layers: Layer[];
@@ -24,6 +39,18 @@ interface ProjectState {
   isPlaying: boolean;
   loopEnabled: boolean;
   onionSkinEnabled: boolean;
+  setProjectInfo: (info: ProjectInfo) => void;
+  setReferenceFrameId: (frameId: string | null) => void;
+  markFrameDirty: (frameId: string) => void;
+  markMetadataDirty: () => void;
+  clearDirtyState: () => void;
+  setSaving: (isSaving: boolean) => void;
+  completeSave: () => void;
+  restoreProject: (
+    metadata: ProjectDiskMetadata,
+    projectDir: string,
+  ) => void;
+  toDiskMetadata: () => ProjectDiskMetadata;
   setCanvasSize: (width: number, height: number) => void;
   addLayer: () => void;
   removeLayer: (id: string) => void;
@@ -45,6 +72,22 @@ interface ProjectState {
   toggleOnionSkin: () => void;
 }
 
+interface ProjectInfo {
+  projectId?: string;
+  projectTitle?: string;
+  projectMode?: ProjectMode;
+  projectDir?: string | null;
+}
+
+const createProjectId = () =>
+  `project-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+
+const getProjectIdFromDir = (projectDir: string) =>
+  projectDir
+    .replace(/[\\/]+$/, "")
+    .split(/[\\/]/)
+    .pop() ?? "project";
+
 const createNextFrameId = (frames: Frame[]) => {
   let nextNumber = 1;
   while (frames.some((frame) => frame.id === `frame-${nextNumber}`)) {
@@ -53,7 +96,16 @@ const createNextFrameId = (frames: Frame[]) => {
   return `frame-${nextNumber}`;
 };
 
-export const useProjectStore = create<ProjectState>((set) => ({
+export const useProjectStore = create<ProjectState>((set, get) => ({
+  projectId: createProjectId(),
+  projectTitle: "Sem título",
+  projectMode: "animation",
+  projectDir: null,
+  isSaving: false,
+  lastSavedAt: null,
+  referenceFrameId: null,
+  dirtyFrameIds: new Set(),
+  hasUnsavedChanges: false,
   canvasWidth: 1920,
   canvasHeight: 1080,
   layers: [
@@ -72,8 +124,139 @@ export const useProjectStore = create<ProjectState>((set) => ({
   isPlaying: false,
   loopEnabled: true,
   onionSkinEnabled: true,
+  setProjectInfo: (info) =>
+    set((state) => {
+      const projectId = info.projectId ?? state.projectId;
+      const projectTitle = info.projectTitle ?? state.projectTitle;
+      const projectMode = info.projectMode ?? state.projectMode;
+      const projectDir =
+        "projectDir" in info ? (info.projectDir ?? null) : state.projectDir;
+
+      if (
+        projectId === state.projectId &&
+        projectTitle === state.projectTitle &&
+        projectMode === state.projectMode &&
+        projectDir === state.projectDir
+      ) {
+        return state;
+      }
+
+      return {
+        projectId,
+        projectTitle,
+        projectMode,
+        projectDir,
+        hasUnsavedChanges: true,
+      };
+    }),
+  setReferenceFrameId: (referenceFrameId) =>
+    set((state) => {
+      if (
+        referenceFrameId !== null &&
+        !state.frames.some(({ id }) => id === referenceFrameId)
+      ) {
+        return state;
+      }
+
+      if (referenceFrameId === state.referenceFrameId) return state;
+      return {
+        referenceFrameId,
+        hasUnsavedChanges: true,
+      };
+    }),
+  markFrameDirty: (frameId) =>
+    set((state) => {
+      if (!state.frames.some(({ id }) => id === frameId)) return state;
+
+      const dirtyFrameIds = new Set(state.dirtyFrameIds);
+      dirtyFrameIds.add(frameId);
+      return { dirtyFrameIds, hasUnsavedChanges: true };
+    }),
+  markMetadataDirty: () => set({ hasUnsavedChanges: true }),
+  clearDirtyState: () =>
+    set({ dirtyFrameIds: new Set(), hasUnsavedChanges: false }),
+  setSaving: (isSaving) => set({ isSaving }),
+  completeSave: () =>
+    set({
+      isSaving: false,
+      lastSavedAt: Date.now(),
+      dirtyFrameIds: new Set(),
+      hasUnsavedChanges: false,
+    }),
+  restoreProject: (metadata, projectDir) =>
+    set(() => {
+      const projectId = getProjectIdFromDir(projectDir);
+      const frames = metadata.frames.map(({ id, duration }) => ({
+        id,
+        duration,
+      }));
+      const layers = metadata.frames[0]?.layers.map(
+        ({ id, name, visible, opacity, alphaLock }: LayerDiskMetadata) => ({
+          id,
+          name,
+          visible,
+          opacity,
+          alphaLock,
+        }),
+      ) ?? [];
+      const activeLayerId = layers[0]?.id ?? "";
+
+      return {
+        projectId,
+        projectTitle: projectId,
+        projectMode: metadata.mode,
+        projectDir,
+        isSaving: false,
+        lastSavedAt: null,
+        referenceFrameId:
+          metadata.referenceFrameId &&
+          metadata.frames.some(
+            ({ id }: FrameDiskMetadata) => id === metadata.referenceFrameId,
+          )
+            ? metadata.referenceFrameId
+            : null,
+        dirtyFrameIds: new Set(),
+        hasUnsavedChanges: false,
+        canvasWidth: metadata.canvasWidth,
+        canvasHeight: metadata.canvasHeight,
+        layers,
+        activeLayerId,
+        frames,
+        activeFrameIndex: 0,
+        fps: metadata.fps,
+        isPlaying: false,
+      };
+    }),
+  toDiskMetadata: (): ProjectDiskMetadata => {
+    const state = get();
+    return {
+      mode: state.projectMode,
+      canvasWidth: state.canvasWidth,
+      canvasHeight: state.canvasHeight,
+      fps: state.fps,
+      referenceFrameId: state.referenceFrameId,
+      frames: state.frames.map((frame) => ({
+        id: frame.id,
+        duration: frame.duration,
+        layers: state.layers.map((layer, index) => ({
+          id: layer.id,
+          name: layer.name,
+          kind: index === 0 ? "Lineart" : "Color",
+          filePath: `frames/${frame.id}/${index === 0 ? "lineart" : "color"}.png`,
+          visible: layer.visible,
+          opacity: layer.opacity,
+          alphaLock: layer.alphaLock,
+        })),
+      })),
+    };
+  },
   setCanvasSize: (canvasWidth, canvasHeight) =>
-    set({ canvasWidth, canvasHeight }),
+    set((state) => ({
+      canvasWidth,
+      canvasHeight,
+      dirtyFrameIds: new Set(state.frames.map(({ id }) => id)),
+      hasUnsavedChanges: true,
+    })),
   addLayer: () =>
     set((state) => {
       let nextNumber = 1;
@@ -94,7 +277,12 @@ export const useProjectStore = create<ProjectState>((set) => ({
       const layers = [...state.layers];
       layers.splice(activeIndex + 1, 0, layer);
 
-      return { layers, activeLayerId: layer.id };
+      return {
+        layers,
+        activeLayerId: layer.id,
+        dirtyFrameIds: new Set(state.frames.map(({ id }) => id)),
+        hasUnsavedChanges: true,
+      };
     }),
   removeLayer: (id) =>
     set((state) => {
@@ -110,6 +298,8 @@ export const useProjectStore = create<ProjectState>((set) => ({
           state.activeLayerId === id
             ? layers[Math.max(0, removedIndex - 1)].id
             : state.activeLayerId,
+        dirtyFrameIds: new Set(state.frames.map(({ id }) => id)),
+        hasUnsavedChanges: true,
       };
     }),
   setLayerName: (id, name) =>
@@ -123,6 +313,7 @@ export const useProjectStore = create<ProjectState>((set) => ({
         layers: state.layers.map((layer) =>
           layer.id === id ? { ...layer, name: trimmedName } : layer,
         ),
+        hasUnsavedChanges: true,
       };
     }),
   setActiveLayer: (id) =>
@@ -136,6 +327,7 @@ export const useProjectStore = create<ProjectState>((set) => ({
       layers: state.layers.map((layer) =>
         layer.id === id ? { ...layer, visible: !layer.visible } : layer,
       ),
+      hasUnsavedChanges: true,
     })),
   setLayerOpacity: (layerId, opacity) =>
     set((state) => ({
@@ -149,12 +341,14 @@ export const useProjectStore = create<ProjectState>((set) => ({
             }
           : layer,
       ),
+      hasUnsavedChanges: true,
     })),
   toggleLayerAlphaLock: (layerId) =>
     set((state) => ({
       layers: state.layers.map((layer) =>
         layer.id === layerId ? { ...layer, alphaLock: !layer.alphaLock } : layer,
       ),
+      hasUnsavedChanges: true,
     })),
   moveLayer: (id, direction) =>
     set((state) => {
@@ -166,7 +360,7 @@ export const useProjectStore = create<ProjectState>((set) => ({
 
       const layers = [...state.layers];
       [layers[index], layers[targetIndex]] = [layers[targetIndex], layers[index]];
-      return { layers };
+      return { layers, hasUnsavedChanges: true };
     }),
   setActiveFrameIndex: (index) =>
     set((state) =>
@@ -179,7 +373,14 @@ export const useProjectStore = create<ProjectState>((set) => ({
       const frame = { id: createNextFrameId(state.frames), duration: 1 };
       const frames = [...state.frames];
       frames.splice(state.activeFrameIndex + 1, 0, frame);
-      return { frames, activeFrameIndex: state.activeFrameIndex + 1 };
+      const dirtyFrameIds = new Set(state.dirtyFrameIds);
+      dirtyFrameIds.add(frame.id);
+      return {
+        frames,
+        activeFrameIndex: state.activeFrameIndex + 1,
+        dirtyFrameIds,
+        hasUnsavedChanges: true,
+      };
     }),
   duplicateCurrentFrame: () =>
     set((state) => {
@@ -192,7 +393,14 @@ export const useProjectStore = create<ProjectState>((set) => ({
       };
       const frames = [...state.frames];
       frames.splice(state.activeFrameIndex + 1, 0, frame);
-      return { frames, activeFrameIndex: state.activeFrameIndex + 1 };
+      const dirtyFrameIds = new Set(state.dirtyFrameIds);
+      dirtyFrameIds.add(frame.id);
+      return {
+        frames,
+        activeFrameIndex: state.activeFrameIndex + 1,
+        dirtyFrameIds,
+        hasUnsavedChanges: true,
+      };
     }),
   removeFrame: () =>
     set((state) => {
@@ -201,12 +409,21 @@ export const useProjectStore = create<ProjectState>((set) => ({
       const frames = state.frames.filter(
         (_, index) => index !== state.activeFrameIndex,
       );
+      const removedFrame = state.frames[state.activeFrameIndex];
+      const dirtyFrameIds = new Set(state.dirtyFrameIds);
+      if (removedFrame) dirtyFrameIds.delete(removedFrame.id);
       return {
         frames,
         activeFrameIndex: Math.min(
           state.activeFrameIndex,
           frames.length - 1,
         ),
+        referenceFrameId:
+          removedFrame && state.referenceFrameId === removedFrame.id
+            ? null
+            : state.referenceFrameId,
+        dirtyFrameIds,
+        hasUnsavedChanges: true,
       };
     }),
   moveActiveFrame: (direction) =>
@@ -222,7 +439,11 @@ export const useProjectStore = create<ProjectState>((set) => ({
         frames[targetIndex],
         frames[state.activeFrameIndex],
       ];
-      return { frames, activeFrameIndex: targetIndex };
+      return {
+        frames,
+        activeFrameIndex: targetIndex,
+        hasUnsavedChanges: true,
+      };
     }),
   setActiveFrameDuration: (duration) =>
     set((state) => {
@@ -236,13 +457,14 @@ export const useProjectStore = create<ProjectState>((set) => ({
         ...activeFrame,
         duration: Math.min(24, Math.max(1, Math.round(duration))),
       };
-      return { frames };
+      return { frames, hasUnsavedChanges: true };
     }),
   setFps: (fps) =>
     set((state) => ({
       fps: Number.isFinite(fps)
         ? Math.min(60, Math.max(1, fps))
         : state.fps,
+      hasUnsavedChanges: true,
     })),
   setIsPlaying: (isPlaying) => set({ isPlaying }),
   toggleLoop: () =>

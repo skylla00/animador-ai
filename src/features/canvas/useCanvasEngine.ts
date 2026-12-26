@@ -7,6 +7,7 @@ import {
   notifyLayerCanvasUpdated,
 } from "../animating/frameThumbnails";
 import { useFrameManager } from "../animating/useFrameManager";
+import { useProjectPersistence } from "../animating/useProjectPersistence";
 import { renderOnionSkin } from "../animating/onionSkin";
 import type { OnionSkinLayerImage } from "../animating/onionSkin";
 import type { CanvasPoint } from "./types";
@@ -33,10 +34,22 @@ export function useCanvasEngine() {
   const {
     saveCurrentFramePixels,
     loadFramePixels,
+    getFramePixels,
     duplicateFramePixels,
     deleteFramePixels,
     deleteLayerPixels,
   } = useFrameManager();
+  const markCurrentFrameDirty = useCallback(() => {
+    const state = useProjectStore.getState();
+    const frame = state.frames[state.activeFrameIndex];
+    if (frame) state.markFrameDirty(frame.id);
+  }, []);
+  const { saveProject, loadProject } = useProjectPersistence({
+    layerCanvasesRef: layerCanvases,
+    saveCurrentFramePixels,
+    getFramePixels,
+    loadFramePixels,
+  });
 
   const removeLayer = useCallback(
     (layerId: string) => {
@@ -269,6 +282,7 @@ export function useCanvasEngine() {
   const undo = useCallback(() => {
     if (drawing.isDrawing.current || useProjectStore.getState().isPlaying) return;
 
+    let changed = false;
     while (undoStack.current.length > 0) {
       const previous = undoStack.current.pop()!;
       if (
@@ -293,15 +307,23 @@ export function useCanvasEngine() {
         imageData: currentImage,
       });
       notifyLayerCanvasUpdated();
+      changed = true;
       break;
     }
 
+    if (changed) markCurrentFrameDirty();
     syncHistoryState();
-  }, [drawing.isDrawing, getLayerContext, syncHistoryState]);
+  }, [
+    drawing.isDrawing,
+    getLayerContext,
+    markCurrentFrameDirty,
+    syncHistoryState,
+  ]);
 
   const redo = useCallback(() => {
     if (drawing.isDrawing.current || useProjectStore.getState().isPlaying) return;
 
+    let changed = false;
     while (redoStack.current.length > 0) {
       const next = redoStack.current.pop()!;
       if (
@@ -326,11 +348,18 @@ export function useCanvasEngine() {
         imageData: currentImage,
       });
       notifyLayerCanvasUpdated();
+      changed = true;
       break;
     }
 
+    if (changed) markCurrentFrameDirty();
     syncHistoryState();
-  }, [drawing.isDrawing, getLayerContext, syncHistoryState]);
+  }, [
+    drawing.isDrawing,
+    getLayerContext,
+    markCurrentFrameDirty,
+    syncHistoryState,
+  ]);
 
   const clearActiveLayer = useCallback(() => {
     if (useProjectStore.getState().isPlaying) return;
@@ -346,12 +375,14 @@ export function useCanvasEngine() {
       layer.context.getImageData(0, 0, canvasWidth, canvasHeight),
     );
     layer.context.clearRect(0, 0, canvasWidth, canvasHeight);
+    markCurrentFrameDirty();
     syncHistoryState();
     notifyLayerCanvasUpdated();
   }, [
     canvasHeight,
     canvasWidth,
     getLayerContext,
+    markCurrentFrameDirty,
     pushUndoSnapshot,
     syncHistoryState,
   ]);
@@ -398,10 +429,17 @@ export function useCanvasEngine() {
 
       removeLayer(upperLayer.id);
       setActiveLayer(lowerLayer.id);
+      markCurrentFrameDirty();
       syncHistoryState();
       notifyLayerCanvasUpdated();
     },
-    [getLayerContext, pushUndoSnapshot, removeLayer, syncHistoryState],
+    [
+      getLayerContext,
+      markCurrentFrameDirty,
+      pushUndoSnapshot,
+      removeLayer,
+      syncHistoryState,
+    ],
   );
 
   const {
@@ -797,9 +835,11 @@ export function useCanvasEngine() {
     if (useProjectStore.getState().isPlaying) return;
     if (handleSelectionUp(event)) {
       notifyLayerCanvasUpdated();
+      markCurrentFrameDirty();
       return;
     }
     drawing.handleDrawUp();
+    markCurrentFrameDirty();
     notifyLayerCanvasUpdated();
   };
 
@@ -832,6 +872,8 @@ export function useCanvasEngine() {
     duplicateFrame,
     deleteFrame,
     moveFrame,
+    saveProject,
+    loadProject,
     togglePlay,
     camera,
   };

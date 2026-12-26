@@ -5,6 +5,7 @@ export function useTimelineShortcuts(
   disabled: boolean,
   selectPrevious: () => void,
   selectNext: () => void,
+  saveProject: () => Promise<void>,
 ) {
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -15,6 +16,13 @@ export function useTimelineShortcuts(
           target.tagName === "TEXTAREA" ||
           target.isContentEditable)
       ) {
+        return;
+      }
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
+        event.preventDefault();
+        void saveProject().catch((error: unknown) => {
+          console.error("Falha ao salvar o projeto:", error);
+        });
         return;
       }
       if (disabled || event.ctrlKey || event.metaKey || event.altKey) {
@@ -32,5 +40,5 @@ export function useTimelineShortcuts(
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [disabled, selectNext, selectPrevious]);
+  }, [disabled, saveProject, selectNext, selectPrevious]);
 }

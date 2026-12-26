@@ -24,6 +24,7 @@ interface TimelinePanelProps {
   onDuplicateFrame: () => void;
   onDeleteFrame: () => void;
   onMoveFrame?: (direction: "left" | "right") => void;
+  onSaveProject: () => Promise<void>;
 }
 
 export default function TimelinePanel({
@@ -32,6 +33,7 @@ export default function TimelinePanel({
   onCreateFrame,
   onDuplicateFrame,
   onDeleteFrame,
+  onSaveProject,
 }: TimelinePanelProps) {
   const frames = useProjectStore((state) => state.frames);
   const activeFrameIndex = useProjectStore((state) => state.activeFrameIndex);
@@ -58,7 +60,12 @@ export default function TimelinePanel({
     }
   }, [activeFrameIndex, frameCount, loopEnabled, onSelectFrame]);
 
-  useTimelineShortcuts(isPlaying, selectPrevious, selectNext);
+  useTimelineShortcuts(
+    isPlaying,
+    selectPrevious,
+    selectNext,
+    onSaveProject,
+  );
 
   const previousDisabled =
     isPlaying || frameCount <= 1 || (activeFrameIndex === 0 && !loopEnabled);

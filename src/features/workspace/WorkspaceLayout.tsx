@@ -56,6 +56,7 @@ export default function WorkspaceLayout({ engine }: WorkspaceLayoutProps) {
           onDuplicateFrame={engine.duplicateFrame}
           onDeleteFrame={engine.deleteFrame}
           onMoveFrame={engine.moveFrame}
+          onSaveProject={engine.saveProject}
         />
       </RetractableBar>
       </div>
