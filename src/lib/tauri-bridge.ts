@@ -3,6 +3,19 @@ import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 export type ProjectMode = "animation" | "illustration";
 export type DiskLayerKind = "Lineart" | "Color";
 
+export interface ProjectSummary {
+  id: string;
+  title: string;
+  mode: ProjectMode;
+  project_dir: string;
+  thumbnail_path: string | null;
+  width: number;
+  height: number;
+  fps: number;
+  frame_count: number;
+  updated_at: number;
+}
+
 export interface LayerDiskMetadata {
   id: string;
   name: string;
@@ -20,6 +33,8 @@ export interface FrameDiskMetadata {
 }
 
 export interface ProjectDiskMetadata {
+  id?: string;
+  title?: string;
   mode: ProjectMode;
   canvasWidth: number;
   canvasHeight: number;
@@ -30,6 +45,34 @@ export interface ProjectDiskMetadata {
 
 export async function getProjectsRootDir(): Promise<string> {
   return invoke<string>("get_projects_dir");
+}
+
+export async function listProjects(): Promise<ProjectSummary[]> {
+  return invoke<ProjectSummary[]>("list_projects");
+}
+
+export async function renameProject(
+  projectDir: string,
+  newTitle: string,
+): Promise<void> {
+  await invoke("rename_project", {
+    projectDir,
+    newTitle,
+  });
+}
+
+export async function duplicateProject(
+  projectDir: string,
+): Promise<ProjectSummary> {
+  return invoke<ProjectSummary>("duplicate_project", {
+    projectDir,
+  });
+}
+
+export async function deleteProject(projectDir: string): Promise<void> {
+  await invoke("delete_project", {
+    projectDir,
+  });
 }
 
 export async function saveProjectMetadata(

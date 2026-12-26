@@ -30,6 +30,7 @@ type ProjectPersistenceOptions = {
     width: number,
     height: number,
   ) => void;
+  resetFramePixels: () => void;
 };
 
 const joinProjectPath = (projectDir: string, relativePath: string) =>
@@ -78,6 +79,7 @@ export function useProjectPersistence({
   saveCurrentFramePixels,
   getFramePixels,
   loadFramePixels,
+  resetFramePixels,
 }: ProjectPersistenceOptions) {
   const saveProject = useCallback(async (): Promise<void> => {
     const store = useProjectStore.getState();
@@ -189,7 +191,12 @@ export function useProjectPersistence({
   const loadProject = useCallback(
     async (projectDir: string): Promise<void> => {
       const metadata = await loadProjectMetadata(projectDir);
+      resetFramePixels();
       useProjectStore.getState().restoreProject(metadata, projectDir);
+
+      await new Promise<void>((resolve) =>
+        window.requestAnimationFrame(() => resolve()),
+      );
 
       const state = useProjectStore.getState();
       for (const frame of metadata.frames) {
@@ -223,7 +230,12 @@ export function useProjectPersistence({
         );
       }
     },
-    [layerCanvasesRef, loadFramePixels, saveCurrentFramePixels],
+    [
+      layerCanvasesRef,
+      loadFramePixels,
+      resetFramePixels,
+      saveCurrentFramePixels,
+    ],
   );
 
   return { saveProject, loadProject };

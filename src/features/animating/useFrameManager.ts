@@ -1,6 +1,7 @@
 import { useCallback, useRef } from "react";
 import type { Layer } from "../../stores/useProjectStore";
 import {
+  clearFrameThumbnails,
   captureFrameThumbnail,
   copyFrameThumbnail,
   deleteFrameThumbnail,
@@ -122,6 +123,11 @@ export function useFrameManager() {
     }
   }, []);
 
+  const resetFramePixels = useCallback(() => {
+    framePixels.current.clear();
+    clearFrameThumbnails();
+  }, []);
+
   return {
     saveCurrentFramePixels,
     loadFramePixels,
@@ -129,5 +135,6 @@ export function useFrameManager() {
     duplicateFramePixels,
     deleteFramePixels,
     deleteLayerPixels,
+    resetFramePixels,
   };
 }

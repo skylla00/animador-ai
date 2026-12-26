@@ -5,6 +5,10 @@ import type {
   ProjectDiskMetadata,
   ProjectMode,
 } from "../lib/tauri-bridge";
+import {
+  MAX_PROJECT_DIMENSION,
+  MIN_PROJECT_DIMENSION,
+} from "../features/settings/projectPresets";
 
 export interface Layer {
   id: string;
@@ -24,6 +28,7 @@ interface ProjectState {
   projectTitle: string;
   projectMode: ProjectMode;
   projectDir: string | null;
+  hasActiveProject: boolean;
   isSaving: boolean;
   lastSavedAt: number | null;
   referenceFrameId: string | null;
@@ -70,6 +75,7 @@ interface ProjectState {
   setIsPlaying: (isPlaying: boolean) => void;
   toggleLoop: () => void;
   toggleOnionSkin: () => void;
+  createNewProject: (config: NewProjectConfig) => void;
 }
 
 interface ProjectInfo {
@@ -79,8 +85,24 @@ interface ProjectInfo {
   projectDir?: string | null;
 }
 
+export interface NewProjectConfig {
+  title: string;
+  mode: ProjectMode;
+  width: number;
+  height: number;
+  fps: number;
+}
+
 const createProjectId = () =>
   `project-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+
+const normalizeDimension = (dimension: number) =>
+  Math.round(
+    Math.min(
+      MAX_PROJECT_DIMENSION,
+      Math.max(MIN_PROJECT_DIMENSION, dimension),
+    ),
+  );
 
 const getProjectIdFromDir = (projectDir: string) =>
   projectDir
@@ -101,6 +123,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
   projectTitle: "Sem título",
   projectMode: "animation",
   projectDir: null,
+  hasActiveProject: false,
   isSaving: false,
   lastSavedAt: null,
   referenceFrameId: null,
@@ -146,6 +169,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
         projectTitle,
         projectMode,
         projectDir,
+        hasActiveProject: projectDir !== null || state.hasActiveProject,
         hasUnsavedChanges: true,
       };
     }),
@@ -185,7 +209,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
     }),
   restoreProject: (metadata, projectDir) =>
     set(() => {
-      const projectId = getProjectIdFromDir(projectDir);
+      const projectId = metadata.id ?? getProjectIdFromDir(projectDir);
       const frames = metadata.frames.map(({ id, duration }) => ({
         id,
         duration,
@@ -203,9 +227,10 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
 
       return {
         projectId,
-        projectTitle: projectId,
+        projectTitle: metadata.title ?? projectId,
         projectMode: metadata.mode,
         projectDir,
+        hasActiveProject: true,
         isSaving: false,
         lastSavedAt: null,
         referenceFrameId:
@@ -230,6 +255,8 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
   toDiskMetadata: (): ProjectDiskMetadata => {
     const state = get();
     return {
+      id: state.projectId,
+      title: state.projectTitle,
       mode: state.projectMode,
       canvasWidth: state.canvasWidth,
       canvasHeight: state.canvasHeight,
@@ -251,12 +278,17 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
     };
   },
   setCanvasSize: (canvasWidth, canvasHeight) =>
-    set((state) => ({
-      canvasWidth,
-      canvasHeight,
-      dirtyFrameIds: new Set(state.frames.map(({ id }) => id)),
-      hasUnsavedChanges: true,
-    })),
+    set((state) => {
+      if (!Number.isFinite(canvasWidth) || !Number.isFinite(canvasHeight)) {
+        return state;
+      }
+      return {
+        canvasWidth: normalizeDimension(canvasWidth),
+        canvasHeight: normalizeDimension(canvasHeight),
+        dirtyFrameIds: new Set(state.frames.map(({ id }) => id)),
+        hasUnsavedChanges: true,
+      };
+    }),
   addLayer: () =>
     set((state) => {
       let nextNumber = 1;
@@ -471,4 +503,57 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
     set((state) => ({ loopEnabled: !state.loopEnabled })),
   toggleOnionSkin: () =>
     set((state) => ({ onionSkinEnabled: !state.onionSkinEnabled })),
+  createNewProject: ({ title, mode, width, height, fps }) =>
+    set(() => {
+      if (
+        !Number.isFinite(width) ||
+        !Number.isFinite(height) ||
+        !Number.isFinite(fps)
+      ) {
+        throw new Error("As dimensões e o FPS do projeto devem ser válidos.");
+      }
+
+      const normalizedTitle = title.trim();
+      if (!normalizedTitle) {
+        throw new Error("O título do projeto não pode estar vazio.");
+      }
+
+      return {
+        projectId: createProjectId(),
+        projectTitle: normalizedTitle,
+        projectMode: mode,
+        projectDir: null,
+        hasActiveProject: true,
+        isSaving: false,
+        lastSavedAt: null,
+        referenceFrameId: null,
+        dirtyFrameIds: new Set(),
+        hasUnsavedChanges: true,
+        canvasWidth: normalizeDimension(width),
+        canvasHeight: normalizeDimension(height),
+        layers: [
+          {
+            id: "layer-1",
+            name: "Lineart",
+            visible: true,
+            opacity: 1,
+            alphaLock: false,
+          },
+          {
+            id: "layer-2",
+            name: "Color",
+            visible: true,
+            opacity: 1,
+            alphaLock: false,
+          },
+        ],
+        activeLayerId: "layer-1",
+        frames: [{ id: "frame-1", duration: 1 }],
+        activeFrameIndex: 0,
+        fps: Math.min(60, Math.max(1, fps)),
+        isPlaying: false,
+        loopEnabled: true,
+        onionSkinEnabled: true,
+      };
+    }),
 }));

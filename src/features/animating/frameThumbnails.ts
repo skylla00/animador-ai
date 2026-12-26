@@ -150,6 +150,11 @@ export function deleteLayerThumbnails(layerId: string) {
       layerThumbnails.delete(frameId);
     }
   }
+
+}
+
+export function clearFrameThumbnails() {
+  layerThumbnails.clear();
 }
 
 /** Desenha o quadro em `target`: o ativo vem dos canvases ao vivo, os demais do cache. */

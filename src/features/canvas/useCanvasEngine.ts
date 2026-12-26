@@ -38,7 +38,9 @@ export function useCanvasEngine() {
     duplicateFramePixels,
     deleteFramePixels,
     deleteLayerPixels,
+    resetFramePixels,
   } = useFrameManager();
+  const projectId = useProjectStore((state) => state.projectId);
   const markCurrentFrameDirty = useCallback(() => {
     const state = useProjectStore.getState();
     const frame = state.frames[state.activeFrameIndex];
@@ -49,6 +51,7 @@ export function useCanvasEngine() {
     saveCurrentFramePixels,
     getFramePixels,
     loadFramePixels,
+    resetFramePixels,
   });
 
   const removeLayer = useCallback(
@@ -388,8 +391,24 @@ export function useCanvasEngine() {
   ]);
 
   useEffect(() => {
+    resetFramePixels();
     clearHistory();
-  }, [canvasWidth, canvasHeight, clearHistory]);
+    resetView();
+    for (const canvas of layerCanvases.current.values()) {
+      canvas.getContext("2d")?.clearRect(0, 0, canvas.width, canvas.height);
+    }
+    const onionCanvas = onionCanvasRef.current;
+    onionCanvas
+      ?.getContext("2d")
+      ?.clearRect(0, 0, onionCanvas.width, onionCanvas.height);
+  }, [
+    canvasHeight,
+    canvasWidth,
+    clearHistory,
+    projectId,
+    resetFramePixels,
+    resetView,
+  ]);
 
   historyActionsRef.current = { pushUndoSnapshot, syncHistoryState };
   const mergeLayerDown = useCallback(

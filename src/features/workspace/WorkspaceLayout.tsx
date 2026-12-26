@@ -7,6 +7,7 @@ import TimelinePanel from "./panels/TimelinePanel";
 import TopToolbar from "./toolbar/TopToolbar";
 import BrushPill from "./canvas-controls/BrushPill";
 import CameraHud from "./canvas-controls/CameraHud";
+import { useProjectStore } from "../../stores/useProjectStore";
 
 interface WorkspaceLayoutProps {
   engine: ReturnType<typeof useCanvasEngine>;
@@ -18,6 +19,7 @@ export default function WorkspaceLayout({ engine }: WorkspaceLayoutProps) {
   const theme = useLayoutStore((state) => state.theme);
   const toggleToolbar = useLayoutStore((state) => state.toggleToolbar);
   const toggleTimeline = useLayoutStore((state) => state.toggleTimeline);
+  const projectMode = useProjectStore((state) => state.projectMode);
 
   useEffect(() => {
     document.documentElement.classList.toggle("dark", theme === "dark");
@@ -43,22 +45,24 @@ export default function WorkspaceLayout({ engine }: WorkspaceLayoutProps) {
 
       <div data-bar="bottom" className="relative z-30 shrink-0">
         <CameraHud engine={engine} />
-      <RetractableBar
-        edge="bottom"
-        label="barra de animação"
-        isOpen={isTimelineOpen}
-        onToggle={toggleTimeline}
-      >
-        <TimelinePanel
-          onTogglePlay={engine.togglePlay}
-          onSelectFrame={engine.selectFrame}
-          onCreateFrame={engine.createFrame}
-          onDuplicateFrame={engine.duplicateFrame}
-          onDeleteFrame={engine.deleteFrame}
-          onMoveFrame={engine.moveFrame}
-          onSaveProject={engine.saveProject}
-        />
-      </RetractableBar>
+        {projectMode === "animation" && (
+          <RetractableBar
+            edge="bottom"
+            label="barra de animação"
+            isOpen={isTimelineOpen}
+            onToggle={toggleTimeline}
+          >
+            <TimelinePanel
+              onTogglePlay={engine.togglePlay}
+              onSelectFrame={engine.selectFrame}
+              onCreateFrame={engine.createFrame}
+              onDuplicateFrame={engine.duplicateFrame}
+              onDeleteFrame={engine.deleteFrame}
+              onMoveFrame={engine.moveFrame}
+              onSaveProject={engine.saveProject}
+            />
+          </RetractableBar>
+        )}
       </div>
     </main>
   );
