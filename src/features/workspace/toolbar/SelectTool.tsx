@@ -7,6 +7,7 @@ import {
 } from "lucide-react";
 import MiniButton from "../../../components/ui/MiniButton";
 import Popover from "../../../components/ui/Popover";
+import Slider from "../../../components/ui/Slider";
 import ToolButton, { TOOL_ICON_PROPS } from "../../../components/ui/ToolButton";
 import { useBrushStore } from "../../../stores/useBrushStore";
 import type { SelectionMode } from "../../../stores/useBrushStore";
@@ -81,21 +82,15 @@ export default function SelectTool({
           })}
         </div>
         {selectionMode === "wand" && (
-          <label className="grid grid-cols-[auto_1fr_2rem] items-center gap-2 whitespace-nowrap">
-            <span className="text-muted">Tolerância</span>
-            <input
-              type="range"
-              min={0}
-              max={100}
-              step={1}
-              value={fillTolerance}
-              aria-label="Tolerância da Varinha Mágica"
-              onChange={(event) =>
-                setFillTolerance(Number(event.currentTarget.value))
-              }
-            />
-            <output className="text-right tabular-nums">{fillTolerance}</output>
-          </label>
+          <Slider
+            label="Tolerância"
+            value={fillTolerance}
+            min={0}
+            max={100}
+            unit=""
+            ariaLabel="Tolerância da Varinha Mágica"
+            onChange={setFillTolerance}
+          />
         )}
         <section
           aria-label="Transformar"

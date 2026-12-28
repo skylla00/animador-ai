@@ -39,13 +39,14 @@ export default function Popover({
       <AnimatePresence>
         {isVisible && (
           <motion.div
-            initial={{ opacity: 0, y: -6, scale: 0.98 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -6, scale: 0.98 }}
-            transition={{ duration: 0.14, ease: "easeOut" }}
+            initial={{ opacity: 0, y: -10, scale: 0.9, filter: "blur(6px)" }}
+            animate={{ opacity: 1, y: 0, scale: 1, filter: "blur(0px)" }}
+            exit={{ opacity: 0, y: -10, scale: 0.9, filter: "blur(6px)", transition: { duration: 0.14 } }}
+            transition={{ type: "spring", stiffness: 420, damping: 30 }}
+            style={{ transformOrigin: "top left" }}
             className="absolute left-0 top-full z-[1000] pt-2"
           >
-            <div className="origin-top-left rounded-xl border border-line bg-surface p-3 text-sm text-fg shadow-xl">
+            <div className="rounded-2xl border border-line bg-surface p-4 text-sm text-fg shadow-[0_12px_32px_rgb(0_0_0/0.16)]">
               {children}
             </div>
           </motion.div>

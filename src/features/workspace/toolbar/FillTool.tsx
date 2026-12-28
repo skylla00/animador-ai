@@ -1,5 +1,6 @@
 import { PaintBucket } from "lucide-react";
 import Popover from "../../../components/ui/Popover";
+import Slider from "../../../components/ui/Slider";
 import ToolButton, { TOOL_ICON_PROPS } from "../../../components/ui/ToolButton";
 import { useBrushStore } from "../../../stores/useBrushStore";
 
@@ -23,20 +24,17 @@ export default function FillTool() {
         />
       }
     >
-      <label className="grid w-60 grid-cols-[auto_1fr_2rem] items-center gap-3 whitespace-nowrap">
-        <span className="text-muted">Tolerância</span>
-        <input
-          type="range"
+      <div className="w-52">
+        <Slider
+          label="Tolerância"
+          value={fillTolerance}
           min={0}
           max={100}
-          value={fillTolerance}
-          aria-label="Tolerância do Balde de Tinta"
-          onChange={(event) =>
-            setFillTolerance(Number(event.currentTarget.value))
-          }
+          unit=""
+          ariaLabel="Tolerância do Balde de Tinta"
+          onChange={setFillTolerance}
         />
-        <output className="text-right tabular-nums">{fillTolerance}</output>
-      </label>
+      </div>
     </Popover>
   );
 }

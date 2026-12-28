@@ -1,4 +1,5 @@
 import { AnimatePresence, motion } from "motion/react";
+import Slider from "../../../components/ui/Slider";
 
 interface SettingPopoverProps {
   isOpen: boolean;
@@ -37,26 +38,23 @@ export default function SettingPopover({
         <motion.div
           role="dialog"
           aria-label={label}
-          initial={{ opacity: 0, y: 6 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: 6 }}
-          transition={{ duration: 0.14 }}
-          className={`absolute bottom-full ${align} z-[1000] mb-2 w-64 rounded-xl border border-line bg-surface p-4 text-sm text-fg shadow-xl`}
+          initial={{ opacity: 0, y: 10, scale: 0.9, filter: "blur(6px)" }}
+          animate={{ opacity: 1, y: 0, scale: 1, filter: "blur(0px)" }}
+          exit={{ opacity: 0, y: 10, scale: 0.9, filter: "blur(6px)", transition: { duration: 0.14 } }}
+          transition={{ type: "spring", stiffness: 420, damping: 30 }}
+          style={{ transformOrigin: "bottom center" }}
+          className={`absolute bottom-full ${align} z-[1000] mb-2 w-60 rounded-2xl border border-line bg-surface p-4 text-sm text-fg shadow-[0_12px_32px_rgb(0_0_0/0.16)]`}
         >
-          <div className="flex items-center justify-between">
-            <h3 className="font-semibold">{title}</h3>
-            <output className="tabular-nums text-muted">{valueLabel}</output>
-          </div>
-          <input
-            type="range"
+          <Slider
+            label={title}
+            value={value}
             min={1}
             max={max}
-            step={1}
-            value={value}
-            aria-label={label}
+            // valueLabel chega como "12 fps" ou "2x"; aqui só interessa a unidade.
+            unit={valueLabel.replace(String(value), "")}
+            ariaLabel={label}
             disabled={disabled}
-            onChange={(event) => onChange(Number(event.currentTarget.value))}
-            className="mt-3 w-full"
+            onChange={onChange}
           />
           <div className={`mt-3 grid ${columns} gap-1`}>
             {presets.map((preset) => (
