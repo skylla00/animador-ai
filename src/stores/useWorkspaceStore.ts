@@ -1,23 +1,22 @@
 import { create } from "zustand";
 
 interface WorkspaceState {
-  pinnedPopoverId: string | null;
-  closeRequest: number;
-  togglePinnedPopover: (id: string) => void;
-  closePinnedPopover: () => void;
+  openPopoverId: string | null;
+  openPopover: (id: string) => void;
+  togglePopover: (id: string) => void;
+  /** Sem id, fecha qualquer popover; com id, só se for ele o aberto. */
+  closePopover: (id?: string) => void;
 }
 
 export const useWorkspaceStore = create<WorkspaceState>((set) => ({
-  pinnedPopoverId: null,
-  closeRequest: 0,
-  togglePinnedPopover: (id) =>
+  openPopoverId: null,
+  openPopover: (id) => set({ openPopoverId: id }),
+  togglePopover: (id) =>
     set((state) => ({
-      pinnedPopoverId: state.pinnedPopoverId === id ? null : id,
-      closeRequest: state.closeRequest + 1,
+      openPopoverId: state.openPopoverId === id ? null : id,
     })),
-  closePinnedPopover: () =>
-    set((state) => ({
-      pinnedPopoverId: null,
-      closeRequest: state.closeRequest + 1,
-    })),
+  closePopover: (id) =>
+    set((state) =>
+      id && state.openPopoverId !== id ? state : { openPopoverId: null },
+    ),
 }));
