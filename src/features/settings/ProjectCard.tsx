@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import {
   Copy,
+  Ellipsis,
   Film,
   FolderOpen,
   Image as ImageIcon,
@@ -9,7 +10,6 @@ import {
   Trash2,
 } from "lucide-react";
 import { convertFileSrc } from "@tauri-apps/api/core";
-import MiniButton from "../../components/ui/MiniButton";
 import type { ProjectSummary } from "../../lib/tauri-bridge";
 
 interface ProjectCardProps {
@@ -23,12 +23,22 @@ interface ProjectCardProps {
 const formatUpdatedAt = (timestamp: number) => {
   const date = new Date(timestamp);
   if (Number.isNaN(date.getTime())) return "Data indisponível";
-  return date.toLocaleDateString("pt-BR", {
-    day: "2-digit",
+
+  const today = new Date();
+  const yesterday = new Date();
+  yesterday.setDate(today.getDate() - 1);
+  if (date.toDateString() === today.toDateString()) return "Editado hoje";
+  if (date.toDateString() === yesterday.toDateString()) return "Editado ontem";
+
+  return `Editado em ${date.toLocaleDateString("pt-BR", {
+    day: "numeric",
     month: "short",
-    year: "numeric",
-  });
+    year: date.getFullYear() === today.getFullYear() ? undefined : "numeric",
+  })}`;
 };
+
+const menuItemClass =
+  "flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13px] hover:bg-accent hover:text-white focus-visible:bg-accent focus-visible:text-white focus-visible:outline-none";
 
 export default function ProjectCard({
   project,
@@ -106,13 +116,10 @@ export default function ProjectCard({
     void runAction(() => onOpen(project));
   };
 
-  const modeLabel = project.mode === "animation" ? "Animação" : "Desenho";
-  const ModeIcon = project.mode === "animation" ? Film : Palette;
+  const isAnimation = project.mode === "animation";
+  const ModeIcon = isAnimation ? Film : Palette;
   const resolution = `${project.width}×${project.height}`;
-  const details =
-    project.mode === "animation"
-      ? `${resolution} • ${project.fps} FPS`
-      : resolution;
+  const details = isAnimation ? `${resolution}, ${project.fps} FPS` : resolution;
 
   return (
     <article
@@ -126,136 +133,142 @@ export default function ProjectCard({
           openProject();
         }
       }}
-      className="group relative overflow-visible rounded-xl border border-line bg-surface-2 text-left transition-colors hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+      className={`group relative rounded-2xl border border-white/60 bg-surface-2/55 p-1.5 text-left shadow-[0_1px_3px_rgb(0_0_0/0.08)] transition duration-200 hover:-translate-y-0.5 hover:bg-surface-2/80 hover:shadow-[0_10px_28px_rgb(0_0_0/0.14)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent motion-reduce:transform-none dark:border-white/10 ${
+        isMenuOpen ? "z-20" : ""
+      }`}
     >
-      <div className="aspect-[16/10] overflow-hidden rounded-t-[11px] bg-surface">
-        {project.thumbnail_path && !thumbnailFailed ? (
-          <img
-            src={convertFileSrc(project.thumbnail_path)}
-            alt=""
-            className="h-full w-full object-cover"
-            onError={() => setThumbnailFailed(true)}
-          />
-        ) : (
-          <div className="flex h-full items-center justify-center text-muted">
-            <ImageIcon size={28} strokeWidth={1.5} />
-          </div>
-        )}
-      </div>
-
-      <div className="p-3">
-        <div className="flex items-start justify-between gap-2">
-          {isEditing ? (
-            <input
-              autoFocus
-              value={draftTitle}
-              aria-label="Novo título do projeto"
-              className="h-7 min-w-0 flex-1 rounded-md border border-accent bg-surface-2 px-2 text-sm font-medium text-fg outline-none"
-              onClick={(event) => event.stopPropagation()}
-              onChange={(event) => setDraftTitle(event.currentTarget.value)}
-              onBlur={() => void saveTitle()}
-              onKeyDown={(event) => {
-                event.stopPropagation();
-                if (event.key === "Enter") {
-                  event.preventDefault();
-                  void saveTitle();
-                } else if (event.key === "Escape") {
-                  setDraftTitle(title);
-                  setIsEditing(false);
-                }
-              }}
+      <div className="relative">
+        {/* Área 16:9; outros formatos ficam centralizados, sem cortes. */}
+        <div className="flex aspect-video items-center justify-center overflow-hidden rounded-xl bg-black/5 dark:bg-black/25">
+          {project.thumbnail_path && !thumbnailFailed ? (
+            <img
+              src={convertFileSrc(project.thumbnail_path)}
+              alt=""
+              style={{ aspectRatio: `${project.width} / ${project.height}` }}
+              className={`bg-white object-contain ${
+                project.width / project.height >= 16 / 9 ? "w-full" : "h-full"
+              }`}
+              onError={() => setThumbnailFailed(true)}
             />
           ) : (
-            <h3 className="min-w-0 flex-1 truncate text-sm font-medium text-fg">
-              {title}
-            </h3>
+            <ImageIcon size={28} strokeWidth={1.5} className="text-muted" />
           )}
+        </div>
 
-          <div
-            ref={menuRef}
-            className="relative"
-            onClick={(event) => event.stopPropagation()}
-            onKeyDown={(event) => event.stopPropagation()}
+        <span className="absolute bottom-1.5 left-1.5 flex items-center gap-1 rounded-full border border-white/40 bg-black/45 px-2 py-0.5 text-[11px] font-medium text-white backdrop-blur-md">
+          <ModeIcon size={11} strokeWidth={2} />
+          {isAnimation ? "Animação" : "Desenho"}
+        </span>
+
+        <div
+          ref={menuRef}
+          className="absolute right-1.5 top-1.5"
+          onClick={(event) => event.stopPropagation()}
+          onKeyDown={(event) => event.stopPropagation()}
+        >
+          <button
+            type="button"
+            aria-label={`Ações para ${title}`}
+            aria-expanded={isMenuOpen}
+            title="Ações"
+            disabled={isPending}
+            onClick={() => setIsMenuOpen((current) => !current)}
+            className={`flex size-7 items-center justify-center rounded-full border border-white/40 bg-black/45 text-white backdrop-blur-md transition-opacity hover:bg-black/60 focus-visible:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100 ${
+              isMenuOpen ? "opacity-100" : "opacity-0"
+            }`}
           >
-            <MiniButton
-              aria-label={`Ações para ${title}`}
-              title="Ações"
-              disabled={isPending}
-              onClick={() => setIsMenuOpen((current) => !current)}
-            >
-              <span aria-hidden="true" className="text-base leading-none">
-                …
-              </span>
-            </MiniButton>
+            <Ellipsis size={16} />
+          </button>
 
-            {isMenuOpen && (
-              <div className="absolute right-0 top-full z-20 mt-1 w-36 rounded-lg border border-line bg-surface-2 p-1 text-sm shadow-lg">
-                <button
-                  type="button"
-                  className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-fg hover:bg-hover"
-                  onClick={() => {
-                    setIsMenuOpen(false);
-                    void runAction(() => onOpen(project));
-                  }}
-                >
-                  <FolderOpen size={14} />
-                  Abrir
-                </button>
-                <button
-                  type="button"
-                  className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-fg hover:bg-hover"
-                  onClick={() => {
-                    setIsMenuOpen(false);
-                    setDraftTitle(title);
-                    setIsEditing(true);
-                  }}
-                >
-                  <Pencil size={14} />
-                  Renomear
-                </button>
-                <button
-                  type="button"
-                  className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-fg hover:bg-hover"
-                  onClick={() => {
-                    setIsMenuOpen(false);
-                    void runAction(() => onDuplicate(project.project_dir));
-                  }}
-                >
-                  <Copy size={14} />
-                  Duplicar
-                </button>
-                <button
-                  type="button"
-                  className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-danger hover:bg-hover"
-                  onClick={() => {
-                    setIsMenuOpen(false);
-                    if (
-                      window.confirm(
-                        `Excluir "${title}"? Esta ação não pode ser desfeita.`,
-                      )
-                    ) {
-                      void runAction(() => onDelete(project.project_dir));
-                    }
-                  }}
-                >
-                  <Trash2 size={14} />
-                  Excluir
-                </button>
-              </div>
-            )}
-          </div>
+          {isMenuOpen && (
+            <div className="absolute right-0 top-full z-20 mt-1 w-40 rounded-xl border border-white/50 bg-surface-2/75 p-1 text-fg shadow-lg backdrop-blur-xl dark:border-white/15">
+              <button
+                type="button"
+                className={menuItemClass}
+                onClick={() => {
+                  setIsMenuOpen(false);
+                  openProject();
+                }}
+              >
+                <FolderOpen size={14} />
+                Abrir
+              </button>
+              <button
+                type="button"
+                className={menuItemClass}
+                onClick={() => {
+                  setIsMenuOpen(false);
+                  setDraftTitle(title);
+                  setIsEditing(true);
+                }}
+              >
+                <Pencil size={14} />
+                Renomear
+              </button>
+              <button
+                type="button"
+                className={menuItemClass}
+                onClick={() => {
+                  setIsMenuOpen(false);
+                  void runAction(() => onDuplicate(project.project_dir));
+                }}
+              >
+                <Copy size={14} />
+                Duplicar
+              </button>
+              <button
+                type="button"
+                className={`${menuItemClass} text-danger! hover:bg-danger hover:text-white! focus-visible:bg-danger focus-visible:text-white!`}
+                onClick={() => {
+                  setIsMenuOpen(false);
+                  if (
+                    window.confirm(
+                      `Excluir "${title}"? Esta ação não pode ser desfeita.`,
+                    )
+                  ) {
+                    void runAction(() => onDelete(project.project_dir));
+                  }
+                }}
+              >
+                <Trash2 size={14} />
+                Excluir
+              </button>
+            </div>
+          )}
         </div>
+      </div>
 
-        <div className="mt-2 flex items-center gap-1.5 text-[11px] text-muted">
-          <ModeIcon size={13} strokeWidth={1.75} />
-          <span>{modeLabel}</span>
-          <span aria-hidden="true">•</span>
-          <span className="font-mono tabular-nums">{details}</span>
+      <div className="px-1.5 pb-1 pt-2">
+        {isEditing ? (
+          <input
+            autoFocus
+            value={draftTitle}
+            aria-label="Novo título do projeto"
+            className="h-6 w-full rounded-md border border-accent bg-surface-2 px-1.5 text-[13px] font-medium text-fg outline-none"
+            onClick={(event) => event.stopPropagation()}
+            onChange={(event) => setDraftTitle(event.currentTarget.value)}
+            onBlur={() => void saveTitle()}
+            onKeyDown={(event) => {
+              event.stopPropagation();
+              if (event.key === "Enter") {
+                event.preventDefault();
+                void saveTitle();
+              } else if (event.key === "Escape") {
+                setDraftTitle(title);
+                setIsEditing(false);
+              }
+            }}
+          />
+        ) : (
+          <h3 className="truncate text-[13px] font-semibold leading-6 text-fg">
+            {title}
+          </h3>
+        )}
+        <div className="flex flex-wrap justify-between gap-x-2 text-[11px] tabular-nums text-muted">
+          <span>{details}</span>
+          <span>{formatUpdatedAt(project.updated_at)}</span>
         </div>
-        <p className="mt-1 text-[10px] text-muted">
-          Atualizado em {formatUpdatedAt(project.updated_at)}
-        </p>
-        {error && <p className="mt-2 text-[10px] text-danger">{error}</p>}
+        {error && <p className="mt-1 text-[11px] text-danger">{error}</p>}
       </div>
     </article>
   );

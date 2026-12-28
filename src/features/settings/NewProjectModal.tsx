@@ -1,7 +1,5 @@
 import { useEffect, useState } from "react";
-import { ArrowLeftRight } from "lucide-react";
-import MiniButton from "../../components/ui/MiniButton";
-import SurfacePanel from "../../components/ui/SurfacePanel";
+import { ArrowLeftRight, Film, Palette } from "lucide-react";
 import type { ProjectMode } from "../../lib/tauri-bridge";
 import type { NewProjectConfig } from "../../stores/useProjectStore";
 import {
@@ -24,14 +22,27 @@ const CUSTOM_PRESET = "custom";
 
 const clampDimension = (value: number) =>
   Math.round(
-    Math.min(
-      MAX_PROJECT_DIMENSION,
-      Math.max(MIN_PROJECT_DIMENSION, value),
-    ),
+    Math.min(MAX_PROJECT_DIMENSION, Math.max(MIN_PROJECT_DIMENSION, value)),
   );
 
 const controlClass =
-  "h-9 rounded-md border border-line bg-surface-2 px-3 text-sm text-fg outline-none transition-colors placeholder:text-muted focus:border-accent";
+  "h-8 rounded-lg border border-black/10 bg-white/60 px-3 text-[13px] text-fg outline-none placeholder:text-muted focus:border-accent focus:ring-4 focus:ring-accent/25 dark:border-white/10 dark:bg-black/20";
+const labelClass = "mb-1.5 block text-xs font-medium text-muted";
+// Controle segmentado no estilo macOS.
+const segmentGroupClass =
+  "grid gap-0.5 rounded-lg bg-black/[0.07] p-0.5 dark:bg-black/30";
+const segmentClass = (active: boolean) =>
+  `flex h-7 items-center justify-center gap-1.5 rounded-md text-[13px] text-fg transition-all ${
+    active
+      ? "bg-white font-medium shadow-[0_1px_3px_rgb(0_0_0/0.2)] dark:bg-white/20"
+      : "hover:bg-black/5 dark:hover:bg-white/10"
+  }`;
+const choiceClass = (active: boolean) =>
+  `rounded-xl border transition-colors ${
+    active
+      ? "border-accent bg-accent/10 ring-1 ring-accent"
+      : "border-black/10 bg-white/50 hover:bg-white/90 dark:border-white/10 dark:bg-white/[0.06] dark:hover:bg-white/[0.12]"
+  }`;
 
 export default function NewProjectModal({
   isOpen,
@@ -68,7 +79,11 @@ export default function NewProjectModal({
 
   if (!isOpen) return null;
 
-  const selectPreset = (presetName: string, presetWidth: number, presetHeight: number) => {
+  const selectPreset = (
+    presetName: string,
+    presetWidth: number,
+    presetHeight: number,
+  ) => {
     setSelectedPreset(presetName);
     setWidth(presetWidth);
     setHeight(presetHeight);
@@ -97,63 +112,64 @@ export default function NewProjectModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/35 p-6 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/20 p-6"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
     >
-      <SurfacePanel
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 backdrop-blur-sm"
+        />
+
+      <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="new-project-title"
-        className="w-full max-w-[520px] overflow-hidden bg-surface-2 shadow-[0_24px_80px_rgb(0_0_0/0.24)]"
+        className="relative flex max-h-[calc(100dvh-48px)] w-full max-w-[500px] flex-col overflow-hidden rounded-2xl border border-white/50 bg-app/55 shadow-[0_32px_90px_rgb(0_0_0/0.35),inset_0_1px_0_rgb(255_255_255/0.6)] backdrop-blur-2xl backdrop-saturate-150 dark:border-white/15 dark:shadow-[0_32px_90px_rgb(0_0_0/0.55),inset_0_1px_0_rgb(255_255_255/0.08)]"
       >
-        <div className="border-b border-line px-6 py-5">
-          <h2 id="new-project-title" className="text-base font-semibold text-fg">
+        <div className="px-6 pb-1 pt-5 text-center">
+          <h2
+            id="new-project-title"
+            className="text-[15px] font-semibold tracking-tight text-fg"
+          >
             Novo projeto
           </h2>
-          <p className="mt-1 text-xs text-muted">
+          <p className="mt-0.5 text-xs text-muted">
             Configure o formato antes de começar.
           </p>
         </div>
 
-        <div className="space-y-5 px-6 py-5">
-          <div>
-            <span className="mb-2 block text-xs font-medium text-muted">
-              Tipo
-            </span>
-            <div
-              role="group"
-              aria-label="Tipo do projeto"
-              className="grid grid-cols-2 rounded-lg border border-line bg-surface p-1"
-            >
-              {([
-                ["animation", "Animação"],
-                ["illustration", "Desenho"],
-              ] as const).map(([value, label]) => (
-                <button
-                  key={value}
-                  type="button"
-                  aria-pressed={mode === value}
-                  onClick={() => setMode(value)}
-                  className={`h-8 rounded-md text-sm transition-colors ${
-                    mode === value
-                      ? "bg-surface-2 text-fg shadow-sm"
-                      : "text-muted hover:text-fg"
-                  }`}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
+        <div className="min-h-0 space-y-4 overflow-y-auto px-6 py-4">
+          <div
+            role="group"
+            aria-label="Tipo do projeto"
+            className={`${segmentGroupClass} grid-cols-2`}
+          >
+            {(
+              [
+                ["animation", "Animação", Film],
+                ["illustration", "Desenho", Palette],
+              ] as const
+            ).map(([value, label, Icon]) => (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={mode === value}
+                onClick={() => setMode(value)}
+                className={segmentClass(mode === value)}
+              >
+                <Icon size={14} strokeWidth={1.75} />
+                {label}
+              </button>
+            ))}
           </div>
 
           <label className="block">
-            <span className="mb-2 block text-xs font-medium text-muted">
-              Nome do projeto
-            </span>
+            <span className={labelClass}>Nome do projeto</span>
             <input
               type="text"
+              autoFocus
               value={title}
               placeholder="Sem título"
               className={`${controlClass} w-full`}
@@ -162,9 +178,7 @@ export default function NewProjectModal({
           </label>
 
           <div>
-            <span className="mb-2 block text-xs font-medium text-muted">
-              Formato
-            </span>
+            <span className={labelClass}>Formato</span>
             <div className="grid grid-cols-2 gap-2">
               {PROJECT_RESOLUTION_PRESETS.map((preset) => (
                 <button
@@ -174,14 +188,12 @@ export default function NewProjectModal({
                   onClick={() =>
                     selectPreset(preset.name, preset.width, preset.height)
                   }
-                  className={`rounded-md border px-3 py-2 text-left transition-colors ${
-                    selectedPreset === preset.name
-                      ? "border-accent/50 bg-accent-soft text-accent"
-                      : "border-line bg-surface-2 text-fg hover:bg-hover"
-                  }`}
+                  className={`${choiceClass(selectedPreset === preset.name)} px-3 py-2 text-left`}
                 >
-                  <span className="block text-xs font-medium">{preset.name}</span>
-                  <span className="mt-0.5 block font-mono text-[10px] text-muted">
+                  <span className="block text-xs font-medium text-fg">
+                    {preset.name}
+                  </span>
+                  <span className="mt-0.5 block text-[11px] tabular-nums text-muted">
                     {preset.width} × {preset.height} px
                   </span>
                 </button>
@@ -190,86 +202,72 @@ export default function NewProjectModal({
                 type="button"
                 aria-pressed={selectedPreset === CUSTOM_PRESET}
                 onClick={() => setSelectedPreset(CUSTOM_PRESET)}
-                className={`col-span-2 h-9 rounded-md border text-xs font-medium transition-colors ${
-                  selectedPreset === CUSTOM_PRESET
-                    ? "border-accent/50 bg-accent-soft text-accent"
-                    : "border-line bg-surface-2 text-muted hover:bg-hover hover:text-fg"
-                }`}
+                className={`${choiceClass(selectedPreset === CUSTOM_PRESET)} col-span-2 h-8 text-xs font-medium text-fg`}
               >
                 Personalizado
               </button>
             </div>
           </div>
 
-          <div>
-            <span className="mb-2 block text-xs font-medium text-muted">
-              Dimensões em pixels
-            </span>
-            <div className="grid grid-cols-[1fr_32px_1fr] items-end gap-2">
-              <label>
-                <span className="mb-1 block text-[10px] text-muted">
-                  Largura
-                </span>
-                <input
-                  type="number"
-                  min={MIN_PROJECT_DIMENSION}
-                  max={MAX_PROJECT_DIMENSION}
-                  step={1}
-                  value={width}
-                  className={`${controlClass} w-full font-mono tabular-nums`}
-                  onChange={(event) =>
-                    updateDimension("width", Number(event.currentTarget.value))
-                  }
-                />
-              </label>
-              <MiniButton
-                aria-label="Inverter largura e altura"
-                title="Inverter orientação"
-                className="mb-px h-9 w-8"
-                onClick={() => {
-                  setWidth(height);
-                  setHeight(width);
-                  setSelectedPreset(CUSTOM_PRESET);
-                }}
-              >
-                <ArrowLeftRight size={14} />
-              </MiniButton>
-              <label>
-                <span className="mb-1 block text-[10px] text-muted">
-                  Altura
-                </span>
-                <input
-                  type="number"
-                  min={MIN_PROJECT_DIMENSION}
-                  max={MAX_PROJECT_DIMENSION}
-                  step={1}
-                  value={height}
-                  className={`${controlClass} w-full font-mono tabular-nums`}
-                  onChange={(event) =>
-                    updateDimension("height", Number(event.currentTarget.value))
-                  }
-                />
-              </label>
-            </div>
+          <div className="grid grid-cols-[1fr_32px_1fr] items-end gap-2">
+            <label>
+              <span className={labelClass}>Largura (px)</span>
+              <input
+                type="number"
+                min={MIN_PROJECT_DIMENSION}
+                max={MAX_PROJECT_DIMENSION}
+                step={1}
+                value={width}
+                className={`${controlClass} w-full tabular-nums`}
+                onChange={(event) =>
+                  updateDimension("width", Number(event.currentTarget.value))
+                }
+              />
+            </label>
+            <button
+              type="button"
+              aria-label="Inverter largura e altura"
+              title="Inverter orientação"
+              className="flex h-8 w-8 items-center justify-center rounded-lg text-muted hover:bg-black/10 hover:text-fg dark:hover:bg-white/10"
+              onClick={() => {
+                setWidth(height);
+                setHeight(width);
+                setSelectedPreset(CUSTOM_PRESET);
+              }}
+            >
+              <ArrowLeftRight size={14} />
+            </button>
+            <label>
+              <span className={labelClass}>Altura (px)</span>
+              <input
+                type="number"
+                min={MIN_PROJECT_DIMENSION}
+                max={MAX_PROJECT_DIMENSION}
+                step={1}
+                value={height}
+                className={`${controlClass} w-full tabular-nums`}
+                onChange={(event) =>
+                  updateDimension("height", Number(event.currentTarget.value))
+                }
+              />
+            </label>
           </div>
 
           {mode === "animation" && (
             <div>
-              <span className="mb-2 block text-xs font-medium text-muted">
-                Taxa de quadros
-              </span>
-              <div className="grid grid-cols-4 gap-2">
+              <span className={labelClass}>Taxa de quadros</span>
+              <div
+                role="group"
+                aria-label="Taxa de quadros"
+                className={`${segmentGroupClass} grid-cols-4`}
+              >
                 {FPS_OPTIONS.map((option) => (
                   <button
                     key={option}
                     type="button"
                     aria-pressed={fps === option}
                     onClick={() => setFps(option)}
-                    className={`h-9 rounded-md border text-xs font-medium transition-colors ${
-                      fps === option
-                        ? "border-accent/50 bg-accent-soft text-accent"
-                        : "border-line bg-surface-2 text-muted hover:bg-hover hover:text-fg"
-                    }`}
+                    className={segmentClass(fps === option)}
                   >
                     {option} FPS
                   </button>
@@ -279,23 +277,23 @@ export default function NewProjectModal({
           )}
         </div>
 
-        <div className="flex justify-end gap-2 border-t border-line px-6 py-4">
+        <div className="flex justify-end gap-2 border-t border-black/10 px-6 py-3 dark:border-white/10">
           <button
             type="button"
             onClick={onClose}
-            className="h-9 rounded-md border border-line bg-surface-2 px-4 text-sm text-muted transition-colors hover:bg-hover hover:text-fg"
+            className="h-8 rounded-lg border border-black/10 bg-white/70 px-4 text-[13px] text-fg shadow-sm hover:bg-white dark:border-white/10 dark:bg-white/10 dark:hover:bg-white/15"
           >
             Cancelar
           </button>
           <button
             type="button"
             onClick={handleConfirm}
-            className="h-9 rounded-md border border-accent bg-accent px-4 text-sm font-medium text-white transition-opacity hover:opacity-90"
+            className="h-8 rounded-lg bg-accent px-4 text-[13px] font-medium text-white shadow-[0_1px_3px_rgb(0_0_0/0.25),inset_0_1px_0_rgb(255_255_255/0.25)] hover:brightness-110 active:brightness-95"
           >
             Criar Projeto
           </button>
         </div>
-      </SurfacePanel>
+      </div>
     </div>
   );
 }
