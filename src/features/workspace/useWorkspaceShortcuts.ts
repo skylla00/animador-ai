@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect } from "react";
 import { BRUSH_PRESETS } from "../canvas/brushes";
 import type { useCanvasEngine } from "../canvas/useCanvasEngine";
 import { useBrushStore } from "../../stores/useBrushStore";
@@ -34,19 +34,7 @@ export function useWorkspaceShortcuts(
   engine: CanvasEngine,
   onOpenStartMenu: () => void,
 ) {
-  const temporaryHandPreviousToolRef = useRef<
-    ReturnType<typeof useBrushStore.getState>["activeTool"] | null
-  >(null);
-
   useEffect(() => {
-    const restoreTemporaryHand = () => {
-      const previousTool = temporaryHandPreviousToolRef.current;
-      if (previousTool !== null) {
-        useBrushStore.getState().setActiveTool(previousTool);
-        temporaryHandPreviousToolRef.current = null;
-      }
-    };
-
     const handleKeyDown = (event: KeyboardEvent) => {
       if (
         (event.ctrlKey || event.metaKey) &&
@@ -72,15 +60,6 @@ export function useWorkspaceShortcuts(
       const key = event.key.toLowerCase();
       const brushStore = useBrushStore.getState();
       const workspaceStore = useWorkspaceStore.getState();
-
-      if (key === " " || event.code === "Space") {
-        event.preventDefault();
-        if (temporaryHandPreviousToolRef.current === null) {
-          temporaryHandPreviousToolRef.current = brushStore.activeTool;
-          brushStore.setActiveTool("hand");
-        }
-        return;
-      }
 
       if (key === "escape") {
         event.preventDefault();
@@ -120,7 +99,7 @@ export function useWorkspaceShortcuts(
         return;
       }
 
-      if (key === "h") {
+      if (key === "h" && !event.shiftKey) {
         event.preventDefault();
         brushStore.setActiveTool("hand");
         workspaceStore.closePinnedPopover();
@@ -141,21 +120,14 @@ export function useWorkspaceShortcuts(
         return;
       }
 
-      if (event.key === "[") {
+      if (event.key === "[" || event.key === "]") {
         event.preventDefault();
-        brushStore.setBrushSize(Math.max(1, brushStore.brushSize - 1));
-        return;
-      }
-
-      if (event.key === "]") {
-        event.preventDefault();
-        brushStore.setBrushSize(Math.min(64, brushStore.brushSize + 1));
-        return;
-      }
-
-      if (event.key === "Delete" || event.key === "Backspace") {
-        event.preventDefault();
-        engine.clearActiveLayer();
+        const isEraser = brushStore.activeTool === "eraser";
+        const size = isEraser ? brushStore.eraserSize : brushStore.brushSize;
+        const setSize = isEraser
+          ? brushStore.setEraserSize
+          : brushStore.setBrushSize;
+        setSize(Math.max(1, Math.min(64, size + (event.key === "]" ? 1 : -1))));
         return;
       }
 
@@ -174,20 +146,7 @@ export function useWorkspaceShortcuts(
       }
     };
 
-    const handleKeyUp = (event: KeyboardEvent) => {
-      if (event.code === "Space" || event.key === " ") {
-        restoreTemporaryHand();
-      }
-    };
-
     window.addEventListener("keydown", handleKeyDown);
-    window.addEventListener("keyup", handleKeyUp);
-    window.addEventListener("blur", restoreTemporaryHand);
-    return () => {
-      window.removeEventListener("keydown", handleKeyDown);
-      window.removeEventListener("keyup", handleKeyUp);
-      window.removeEventListener("blur", restoreTemporaryHand);
-      restoreTemporaryHand();
-    };
+    return () => window.removeEventListener("keydown", handleKeyDown);
   }, [engine, onOpenStartMenu]);
 }

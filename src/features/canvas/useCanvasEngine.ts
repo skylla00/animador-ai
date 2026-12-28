@@ -769,11 +769,21 @@ export function useCanvasEngine() {
       }
       if (
         !playing &&
-        (event.key === "Delete" || event.key === "Backspace") &&
-        deleteActiveSelection()
+        (event.key === "Delete" || event.key === "Backspace")
       ) {
-        event.preventDefault();
-        notifyLayerCanvasUpdated();
+        if (deleteActiveSelection()) {
+          event.preventDefault();
+          notifyLayerCanvasUpdated();
+        } else if (
+          !event.repeat &&
+          !event.ctrlKey &&
+          !event.metaKey &&
+          !event.altKey &&
+          !document.querySelector('[aria-modal="true"]')
+        ) {
+          event.preventDefault();
+          clearActiveLayer();
+        }
         return;
       }
 
@@ -799,6 +809,7 @@ export function useCanvasEngine() {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [
     cancelSelection,
+    clearActiveLayer,
     commitSelection,
     deleteActiveSelection,
     hasActiveSelection,

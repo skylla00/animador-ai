@@ -35,7 +35,7 @@ export default function CameraHud({ engine }: { engine: ReturnType<typeof useCan
       <button type="button" className={button} onClick={engine.zoomIn} aria-label="Aumentar zoom"><Plus size={16} /></button>
       {divider}
       <button type="button" className={`${button} ${rotation ? "text-accent" : ""}`} onClick={camera.resetRotation} title="Zerar rotação (Shift+Espaço+arrastar gira)"><RotateCcw size={16} />{rotation}°</button>
-      <button type="button" className={`${button} ${flipped ? "text-accent" : ""}`} onClick={camera.toggleFlip} aria-pressed={flipped} title="Espelhar visualização (H)"><FlipHorizontal2 size={16} /></button>
+      <button type="button" className={`${button} ${flipped ? "text-accent" : ""}`} onClick={camera.toggleFlip} aria-pressed={flipped} title="Espelhar visualização (Shift+H)"><FlipHorizontal2 size={16} /></button>
       <button type="button" className={button} onClick={engine.resetView} title="Ajustar à tela (Ctrl+0)"><Maximize size={16} /></button>
       {divider}
       <button type="button" className={`${button} ${guide ? "text-accent" : ""}`} onClick={cycleGuide} aria-pressed={guide > 0} title="Guias: desligado, terços, grade"><Grid3x3 size={16} /></button>

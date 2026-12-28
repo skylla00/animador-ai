@@ -144,7 +144,7 @@ export function useCamera(wrapperRef: RefObject<HTMLDivElement | null>) {
       } else if ((e.ctrlKey || e.metaKey) && e.key === "1") {
         e.preventDefault();
         controls.setPercent(100);
-      } else if (!e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat && e.key.toLowerCase() === "h") {
+      } else if (e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat && e.key.toLowerCase() === "h") {
         controls.toggleFlip();
       }
     };
