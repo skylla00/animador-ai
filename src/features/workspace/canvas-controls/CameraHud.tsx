@@ -1,6 +1,8 @@
-import { useState, useSyncExternalStore } from "react";
+import { useRef, useState, useSyncExternalStore } from "react";
 import { FlipHorizontal2, Grid3x3, Maximize, Minus, Plus, RotateCcw } from "lucide-react";
 import type { useCanvasEngine } from "../../canvas/useCanvasEngine";
+import { useCloseOnOutside } from "../../../components/ui/useCloseOnOutside";
+import { useWorkspaceStore } from "../../../stores/useWorkspaceStore";
 import "./camera.css";
 
 const button = "flex h-7 min-w-7 items-center justify-center gap-1 rounded-md px-1.5 text-[11px] hover:text-accent [&>svg]:size-3.5";
@@ -10,7 +12,11 @@ export default function CameraHud({ engine }: { engine: ReturnType<typeof useCan
   const zoom = useSyncExternalStore(subscribe, engine.getZoomPercent);
   const rotation = useSyncExternalStore(subscribe, camera.getRotation);
   const flipped = useSyncExternalStore(subscribe, camera.getFlipped);
-  const [presets, setPresets] = useState(false);
+  const presets = useWorkspaceStore((state) => state.openPopoverId === "zoom");
+  const togglePopover = useWorkspaceStore((state) => state.togglePopover);
+  const zoomButtonRef = useRef<HTMLButtonElement>(null);
+  const zoomMenuRef = useRef<HTMLDivElement>(null);
+  useCloseOnOutside("zoom", zoomButtonRef, zoomMenuRef);
 
   const [guide, setGuide] = useState(0);
   const cycleGuide = () => {
@@ -24,11 +30,11 @@ export default function CameraHud({ engine }: { engine: ReturnType<typeof useCan
   return (
     <div role="toolbar" aria-label="Câmera" className="absolute bottom-full right-3 z-20 mb-4 flex items-center gap-1 rounded-2xl border border-line bg-surface p-1 text-fg shadow-lg">
       <button type="button" className={button} onClick={engine.zoomOut} aria-label="Reduzir zoom"><Minus size={16} /></button>
-      <button type="button" className={button} onClick={() => setPresets(!presets)} aria-expanded={presets}>{Math.round(zoom)}%</button>
+      <button type="button" ref={zoomButtonRef} className={button} onClick={() => togglePopover("zoom")} aria-expanded={presets}>{Math.round(zoom)}%</button>
       {presets && (
-        <div className="absolute bottom-full left-2 mb-2 flex rounded-xl border border-line bg-surface p-1 shadow-lg">
+        <div ref={zoomMenuRef} className="absolute bottom-full left-2 mb-2 flex rounded-xl border border-line bg-surface p-1 shadow-lg">
           {[50, 100, 200].map((p) => (
-            <button key={p} type="button" className={button} onClick={() => { camera.setPercent(p); setPresets(false); }}>{p}%</button>
+            <button key={p} type="button" className={button} onClick={() => { camera.setPercent(p); togglePopover("zoom"); }}>{p}%</button>
           ))}
         </div>
       )}

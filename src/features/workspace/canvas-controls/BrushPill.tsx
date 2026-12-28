@@ -1,10 +1,15 @@
-import { useState } from "react";
+import { useRef } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import Slider from "../../../components/ui/Slider";
+import { useCloseOnOutside } from "../../../components/ui/useCloseOnOutside";
 import { useBrushStore } from "../../../stores/useBrushStore";
+import { useWorkspaceStore } from "../../../stores/useWorkspaceStore";
 
 export default function BrushPill() {
-  const [open, setOpen] = useState(false);
+  const open = useWorkspaceStore((state) => state.openPopoverId === "pill");
+  const togglePopover = useWorkspaceStore((state) => state.togglePopover);
+  const ref = useRef<HTMLDivElement>(null);
+  useCloseOnOutside("pill", ref);
   const reduceMotion = useReducedMotion();
   const s = useBrushStore();
   const eraser = s.activeTool === "eraser";
@@ -23,8 +28,8 @@ export default function BrushPill() {
     : { opacity: 0, scale: 0.85, x: -14, filter: "blur(6px)" };
 
   return (
-    <div className="absolute left-4 top-1/2 z-20 -translate-y-1/2 text-fg" onKeyDown={(e) => e.key === "Escape" && setOpen(false)}>
-      <motion.button type="button" whileTap={{ scale: 0.94 }} onClick={() => setOpen(!open)} aria-expanded={open} aria-label="Ajustes do pincel" className="flex w-11 flex-col items-center gap-1 rounded-xl border border-line bg-surface py-2 text-[11px] shadow-lg">
+    <div ref={ref} className="absolute left-4 top-1/2 z-20 -translate-y-1/2 text-fg">
+      <motion.button type="button" whileTap={{ scale: 0.94 }} onClick={() => togglePopover("pill")} aria-expanded={open} aria-label="Ajustes do pincel" className="flex w-11 flex-col items-center gap-1 rounded-xl border border-line bg-surface py-2 text-[11px] shadow-lg">
         <span className="flex h-5 items-center"><span className="rounded-full bg-current" style={{ width: dot, height: dot }} /></span>
         {Math.round(size)} px
         <span className="mt-2 h-5 w-5 rounded-full bg-current" style={{ opacity: opacity / 100 }} />
