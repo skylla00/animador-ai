@@ -30,6 +30,12 @@ export function registerLiveLayerCanvas(
   }
 }
 
+export function getLiveLayerCanvas(
+  layerId: string,
+): HTMLCanvasElement | undefined {
+  return liveLayerCanvases.get(layerId);
+}
+
 export function captureLiveLayerThumbnails(
   layers: readonly Layer[],
 ): Record<string, string> {

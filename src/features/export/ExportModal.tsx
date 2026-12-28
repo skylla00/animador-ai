@@ -1,0 +1,431 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import Button from "../../components/ui/Button";
+import Modal from "../../components/ui/Modal";
+import Slider from "../../components/ui/Slider";
+import { useProjectStore } from "../../stores/useProjectStore";
+import { runProjectExport } from "./exportRenderer";
+import type {
+  ExportFormat,
+  ExportOptions,
+  ExportProgress,
+  ExportScale,
+} from "./types";
+
+interface ExportModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+}
+
+interface FormatOption {
+  format: ExportFormat;
+  label: string;
+  description: string;
+}
+
+const ANIMATION_FORMATS: readonly FormatOption[] = [
+  {
+    format: "mp4",
+    label: "MP4",
+    description: "Vídeo universal",
+  },
+  {
+    format: "gif",
+    label: "GIF",
+    description: "Animado",
+  },
+  {
+    format: "png-sequence",
+    label: "Sequência PNG",
+    description: "Um PNG por quadro",
+  },
+  {
+    format: "png",
+    label: "PNG",
+    description: "Quadro atual",
+  },
+  {
+    format: "jpeg",
+    label: "JPEG",
+    description: "Quadro atual",
+  },
+];
+
+const ILLUSTRATION_FORMATS: readonly FormatOption[] = [
+  {
+    format: "png",
+    label: "PNG",
+    description: "Imagem com transparência",
+  },
+  {
+    format: "jpeg",
+    label: "JPEG",
+    description: "Imagem compactada",
+  },
+];
+
+const formatSupportsTransparency = (format: ExportFormat) =>
+  format === "png" || format === "png-sequence" || format === "gif";
+
+const getErrorMessage = (error: unknown) =>
+  error instanceof Error
+    ? error.message
+    : "Não foi possível concluir a exportação.";
+
+export default function ExportModal({
+  isOpen,
+  onClose,
+}: ExportModalProps) {
+  const projectMode = useProjectStore((state) => state.projectMode);
+  const canvasWidth = useProjectStore((state) => state.canvasWidth);
+  const canvasHeight = useProjectStore((state) => state.canvasHeight);
+  const projectFps = useProjectStore((state) => state.fps);
+  const formatOptions = useMemo(
+    () =>
+      projectMode === "illustration"
+        ? ILLUSTRATION_FORMATS
+        : ANIMATION_FORMATS,
+    [projectMode],
+  );
+
+  const [format, setFormat] = useState<ExportFormat>(
+    projectMode === "illustration" ? "png" : "mp4",
+  );
+  const [scale, setScale] = useState<ExportScale>(1);
+  const [transparentBackground, setTransparentBackground] = useState(true);
+  const [backgroundColor, setBackgroundColor] = useState("#ffffff");
+  const [jpegQuality, setJpegQuality] = useState(92);
+  const [fps, setFps] = useState(projectFps);
+  const [loopGif, setLoopGif] = useState(true);
+  const [isExporting, setIsExporting] = useState(false);
+  const [progress, setProgress] = useState<ExportProgress | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const abortControllerRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    setFormat(projectMode === "illustration" ? "png" : "mp4");
+    setScale(1);
+    setTransparentBackground(true);
+    setBackgroundColor("#ffffff");
+    setJpegQuality(92);
+    setFps(projectFps);
+    setLoopGif(true);
+    setProgress(null);
+    setError(null);
+  }, [isOpen, projectFps, projectMode]);
+
+  useEffect(
+    () => () => {
+      abortControllerRef.current?.abort();
+    },
+    [],
+  );
+
+  const selectFormat = (nextFormat: ExportFormat) => {
+    setFormat(nextFormat);
+    setError(null);
+    if (!formatSupportsTransparency(nextFormat)) {
+      setTransparentBackground(false);
+    }
+  };
+
+  const handleExport = async () => {
+    setError(null);
+    setProgress({
+      currentFrame: 0,
+      totalFrames: 0,
+      phase: "rendering",
+      message: "Preparando exportação...",
+    });
+    setIsExporting(true);
+
+    const abortController = new AbortController();
+    abortControllerRef.current = abortController;
+    const options: ExportOptions = {
+      format,
+      scale,
+      transparentBackground:
+        formatSupportsTransparency(format) && transparentBackground,
+      backgroundColor,
+      jpegQuality,
+      fps,
+      loopGif,
+    };
+
+    try {
+      const completed = await runProjectExport(
+        options,
+        setProgress,
+        abortController.signal,
+      );
+      if (completed && !abortController.signal.aborted) {
+        onClose();
+      }
+    } catch (exportError) {
+      console.error("Falha ao exportar:", exportError);
+      setError(getErrorMessage(exportError));
+    } finally {
+      abortControllerRef.current = null;
+      setIsExporting(false);
+      if (abortController.signal.aborted) {
+        setProgress(null);
+      }
+    }
+  };
+
+  const cancelExport = () => {
+    abortControllerRef.current?.abort();
+  };
+
+  const outputWidth = canvasWidth * scale;
+  const outputHeight = canvasHeight * scale;
+  const progressPercent =
+    progress?.phase === "encoding"
+      ? 100
+      : progress && progress.totalFrames > 0
+        ? Math.round(
+            (progress.currentFrame / progress.totalFrames) * 100,
+          )
+        : 0;
+
+  const footer = isExporting ? (
+    <div className="flex items-center justify-between gap-4">
+      <div className="min-w-0">
+        <p className="truncate text-xs text-muted">{progress?.message}</p>
+        <div
+          role="progressbar"
+          aria-label="Progresso da exportação"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={progressPercent}
+          className="mt-2 h-1.5 overflow-hidden rounded-full bg-track"
+        >
+          <div
+            className="h-full rounded-full bg-accent transition-[width]"
+            style={{ width: `${progressPercent}%` }}
+          />
+        </div>
+      </div>
+      <Button variant="danger" onClick={cancelExport}>
+        Cancelar
+      </Button>
+    </div>
+  ) : (
+    <div className="flex items-center justify-end gap-2">
+      <Button onClick={onClose}>Cancelar</Button>
+      <Button variant="primary" onClick={handleExport}>
+        Exportar
+      </Button>
+    </div>
+  );
+
+  return (
+    <Modal
+      isOpen={isOpen}
+      title="Exportar"
+      description="Escolha o formato e ajuste a saída."
+      closeDisabled={isExporting}
+      onClose={onClose}
+      footer={footer}
+    >
+      {isExporting ? (
+        <div className="grid min-h-24 place-items-center text-center">
+          <div>
+            <p className="text-sm font-medium text-fg">
+              {progress?.phase === "encoding"
+                ? "Codificando vídeo/GIF..."
+                : progress?.message}
+            </p>
+            <p className="mt-1 text-xs tabular-nums text-muted">
+              {progressPercent}% concluído
+            </p>
+          </div>
+        </div>
+      ) : (
+        <div className="grid gap-5">
+          <fieldset>
+            <legend className="mb-2 text-xs font-medium text-muted">
+              Formato
+            </legend>
+            <div className="grid grid-cols-2 gap-2">
+              {formatOptions.map((option) => {
+                const selected = option.format === format;
+                return (
+                  <button
+                    key={option.format}
+                    type="button"
+                    role="radio"
+                    aria-checked={selected}
+                    onClick={() => selectFormat(option.format)}
+                    className={`rounded-md border px-3 py-2 text-left transition-colors ${
+                      selected
+                        ? "border-accent bg-accent-soft"
+                        : "border-line bg-surface-2 hover:bg-hover"
+                    }`}
+                  >
+                    <span className="block text-sm font-medium text-fg">
+                      {option.label}
+                    </span>
+                    <span className="mt-0.5 block text-[11px] text-muted">
+                      {option.description}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </fieldset>
+
+          <fieldset>
+            <legend className="mb-2 text-xs font-medium text-muted">
+              Escala
+            </legend>
+            <div className="grid grid-cols-2 gap-2">
+              {([1, 2] as const).map((option) => (
+                <button
+                  key={option}
+                  type="button"
+                  aria-pressed={scale === option}
+                  onClick={() => setScale(option)}
+                  className={`rounded-md border px-3 py-2 text-sm ${
+                    scale === option
+                      ? "border-accent bg-accent-soft text-fg"
+                      : "border-line bg-surface-2 text-muted hover:bg-hover"
+                  }`}
+                >
+                  {option}x
+                </button>
+              ))}
+            </div>
+            <p className="mt-2 text-xs tabular-nums text-muted">
+              {outputWidth} × {outputHeight} pixels
+            </p>
+          </fieldset>
+
+          {formatSupportsTransparency(format) ? (
+            <div className="flex items-center justify-between gap-4">
+              <div>
+                <p className="text-sm font-medium text-fg">
+                  Fundo transparente
+                </p>
+                <p className="mt-0.5 text-xs text-muted">
+                  Mantém o canal alfa do PNG.
+                </p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={transparentBackground}
+                onClick={() =>
+                  setTransparentBackground((current) => !current)
+                }
+                className={`relative h-6 w-10 rounded-full border transition-colors ${
+                  transparentBackground
+                    ? "border-accent bg-accent"
+                    : "border-line bg-track"
+                }`}
+              >
+                <span
+                  className={`absolute top-0.5 size-5 rounded-full bg-white shadow-sm transition-transform ${
+                    transparentBackground
+                      ? "translate-x-[18px]"
+                      : "translate-x-0.5"
+                  }`}
+                />
+              </button>
+            </div>
+          ) : null}
+
+          {!transparentBackground ||
+          !formatSupportsTransparency(format) ? (
+            <label className="flex items-center justify-between gap-4">
+              <span>
+                <span className="block text-sm font-medium text-fg">
+                  Cor de fundo
+                </span>
+                <span className="mt-0.5 block text-xs text-muted">
+                  Aplicada à saída final.
+                </span>
+              </span>
+              <span className="flex items-center gap-2">
+                <input
+                  type="color"
+                  value={backgroundColor}
+                  aria-label="Cor de fundo"
+                  onChange={(event) =>
+                    setBackgroundColor(event.currentTarget.value)
+                  }
+                  className="h-9 w-12 cursor-pointer rounded-md border border-line bg-surface-2 p-1"
+                />
+                <code className="text-xs uppercase text-muted">
+                  {backgroundColor}
+                </code>
+              </span>
+            </label>
+          ) : null}
+
+          {format === "jpeg" && (
+            <Slider
+              label="Qualidade JPEG"
+              value={jpegQuality}
+              min={70}
+              max={100}
+              unit="%"
+              ariaLabel="Qualidade JPEG"
+              onChange={setJpegQuality}
+            />
+          )}
+
+          {(format === "mp4" || format === "gif") && (
+            <Slider
+              label="FPS"
+              value={fps}
+              min={1}
+              max={60}
+              unit=""
+              ariaLabel="FPS da exportação"
+              onChange={setFps}
+            />
+          )}
+
+          {format === "gif" && (
+            <div className="flex items-center justify-between gap-4">
+              <div>
+                <p className="text-sm font-medium text-fg">
+                  Repetir continuamente
+                </p>
+                <p className="mt-0.5 text-xs text-muted">
+                  Define o GIF como loop infinito.
+                </p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={loopGif}
+                onClick={() => setLoopGif((current) => !current)}
+                className={`relative h-6 w-10 rounded-full border transition-colors ${
+                  loopGif
+                    ? "border-accent bg-accent"
+                    : "border-line bg-track"
+                }`}
+              >
+                <span
+                  className={`absolute top-0.5 size-5 rounded-full bg-white shadow-sm transition-transform ${
+                    loopGif
+                      ? "translate-x-[18px]"
+                      : "translate-x-0.5"
+                  }`}
+                />
+              </button>
+            </div>
+          )}
+
+          {error && (
+            <p role="alert" className="text-sm leading-5 text-danger">
+              {error}
+            </p>
+          )}
+        </div>
+      )}
+    </Modal>
+  );
+}

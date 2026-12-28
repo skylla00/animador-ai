@@ -9,8 +9,22 @@ import {
 
 type LayerCanvases = ReadonlyMap<string, HTMLCanvasElement>;
 
+const framePixelsCache = new Map<string, ImageData>();
+
+export function getCachedFramePixels(
+  frameId: string,
+  layers: readonly { id: string }[],
+): ReadonlyMap<string, ImageData> {
+  const pixels = new Map<string, ImageData>();
+  for (const layer of layers) {
+    const imageData = framePixelsCache.get(`${frameId}:${layer.id}`);
+    if (imageData) pixels.set(layer.id, imageData);
+  }
+  return pixels;
+}
+
 export function useFrameManager() {
-  const framePixels = useRef<Map<string, ImageData>>(new Map());
+  const framePixels = useRef(framePixelsCache);
 
   const saveCurrentFramePixels = useCallback(
     (

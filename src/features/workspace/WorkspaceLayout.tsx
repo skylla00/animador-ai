@@ -9,6 +9,7 @@ import BrushPill from "./canvas-controls/BrushPill";
 import CameraHud from "./canvas-controls/CameraHud";
 import { useProjectStore } from "../../stores/useProjectStore";
 import UnsavedChangesDialog from "../settings/UnsavedChangesDialog";
+import ExportModal from "../export/ExportModal";
 import { useWorkspaceShortcuts } from "./useWorkspaceShortcuts";
 
 interface WorkspaceLayoutProps {
@@ -27,6 +28,15 @@ export default function WorkspaceLayout({ engine }: WorkspaceLayoutProps) {
   );
   const isSaving = useProjectStore((state) => state.isSaving);
   const openStartMenu = useLayoutStore((state) => state.openStartMenu);
+  const isExportModalOpen = useLayoutStore(
+    (state) => state.isExportModalOpen,
+  );
+  const closeExportModal = useLayoutStore(
+    (state) => state.closeExportModal,
+  );
+  const openExportModal = useLayoutStore(
+    (state) => state.openExportModal,
+  );
   const [isUnsavedDialogOpen, setIsUnsavedDialogOpen] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
 
@@ -61,7 +71,11 @@ export default function WorkspaceLayout({ engine }: WorkspaceLayoutProps) {
     openStartMenu();
   }, [openStartMenu]);
 
-  useWorkspaceShortcuts(engine, handleOpenStartMenu);
+  useWorkspaceShortcuts(
+    engine,
+    handleOpenStartMenu,
+    openExportModal,
+  );
 
   return (
     <main className="relative flex h-dvh w-screen flex-col overflow-hidden bg-app text-fg">
@@ -112,6 +126,10 @@ export default function WorkspaceLayout({ engine }: WorkspaceLayoutProps) {
         onSave={() => void handleSaveAndOpen()}
         onDiscard={handleDiscardAndOpen}
         onCancel={() => setIsUnsavedDialogOpen(false)}
+      />
+      <ExportModal
+        isOpen={isExportModalOpen}
+        onClose={closeExportModal}
       />
     </main>
   );

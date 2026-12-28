@@ -7,6 +7,18 @@
     "core:default",
     "opener:default",
     "fs:allow-document-read-recursive",
-    "fs:allow-document-write-recursive"
+    "fs:allow-document-write-recursive",
+    "dialog:allow-open",
+    "dialog:allow-save",
+    {
+      "identifier": "shell:allow-execute",
+      "allow": [
+        {
+          "name": "binaries/ffmpeg",
+          "sidecar": true,
+          "args": true
+        }
+      ]
+    }
   ]
 }

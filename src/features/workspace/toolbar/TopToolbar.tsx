@@ -1,5 +1,6 @@
 import {
   Brush,
+  Download,
   Eraser,
   FolderOpen,
   Moon,
@@ -41,6 +42,7 @@ export default function TopToolbar({
   const setActiveTool = useBrushStore((state) => state.setActiveTool);
   const theme = useLayoutStore((state) => state.theme);
   const toggleTheme = useLayoutStore((state) => state.toggleTheme);
+  const openExportModal = useLayoutStore((state) => state.openExportModal);
   const hasUnsavedChanges = useProjectStore(
     (state) => state.hasUnsavedChanges,
   );
@@ -144,6 +146,13 @@ export default function TopToolbar({
             })
           }
           className={hasUnsavedChanges ? "text-accent" : undefined}
+        />
+        <ToolButton
+          icon={<Download {...TOOL_ICON_PROPS} />}
+          label="Exportar"
+          title="Exportar (Ctrl+E)"
+          disabled={isSaving}
+          onClick={openExportModal}
         />
         <Divider />
         <ToolButton

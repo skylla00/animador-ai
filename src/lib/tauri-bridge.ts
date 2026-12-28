@@ -183,3 +183,57 @@ export async function loadDiskImageToCanvas(
     imageBitmap.close();
   }
 }
+
+export async function saveExportedFile(
+  outputPath: string,
+  bytes: Uint8Array,
+): Promise<void> {
+  await invoke("save_exported_file", {
+    outputPath,
+    bytes,
+  });
+}
+
+export async function prepareExportTempDir(
+  exportId: string,
+): Promise<string> {
+  return invoke<string>("prepare_export_temp_dir", {
+    exportId,
+  });
+}
+
+export async function saveExportFrame(
+  targetDir: string,
+  fileName: string,
+  bytes: Uint8Array,
+): Promise<void> {
+  await invoke("save_export_frame", {
+    targetDir,
+    fileName,
+    bytes,
+  });
+}
+
+export async function encodeVideoOrGif(
+  tempDir: string,
+  outputPath: string,
+  format: "mp4" | "gif",
+  fps: number,
+  loopGif: boolean,
+): Promise<void> {
+  await invoke("encode_video_or_gif", {
+    tempDir,
+    outputPath,
+    format,
+    fps,
+    loopGif,
+  });
+}
+
+export async function cleanupExportTempDir(
+  tempDir: string,
+): Promise<void> {
+  await invoke("cleanup_export_temp_dir", {
+    tempDir,
+  });
+}

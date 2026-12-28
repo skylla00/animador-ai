@@ -25,11 +25,18 @@ const TEXT_FIELDS =
 export function useWorkspaceShortcuts(
   engine: ReturnType<typeof useCanvasEngine>,
   onOpenStartMenu: () => void,
+  onOpenExportModal: () => void,
 ) {
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       const key = event.key.toLowerCase();
       const isModalOpen = document.querySelector('[aria-modal="true"]') !== null;
+
+      if ((event.ctrlKey || event.metaKey) && key === "e") {
+        event.preventDefault();
+        if (!isModalOpen) onOpenExportModal();
+        return;
+      }
 
       if ((event.ctrlKey || event.metaKey) && key === "o") {
         event.preventDefault();
@@ -97,5 +104,5 @@ export function useWorkspaceShortcuts(
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [engine, onOpenStartMenu]);
+  }, [engine, onOpenStartMenu, onOpenExportModal]);
 }
