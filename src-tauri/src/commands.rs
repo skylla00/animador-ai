@@ -89,6 +89,28 @@ fn validate_project_dir(app: &AppHandle, project_dir: &str) -> Result<PathBuf, S
     Ok(canonical_project_dir)
 }
 
+fn validate_file_in_projects(app: &AppHandle, full_path: &str) -> Result<PathBuf, String> {
+    let projects_dir = resolve_projects_dir(app)?;
+    let canonical_projects_dir = fs::canonicalize(&projects_dir)
+        .map_err(|error| format!("Failed to resolve projects directory: {error}"))?;
+    let file_path = PathBuf::from(full_path);
+
+    if !file_path.is_absolute() {
+        return Err("File path must be an absolute path".to_string());
+    }
+
+    let canonical_file_path = fs::canonicalize(&file_path)
+        .map_err(|error| format!("Failed to resolve file path: {error}"))?;
+
+    if !canonical_file_path.is_file()
+        || !canonical_file_path.starts_with(&canonical_projects_dir)
+    {
+        return Err("File path is outside the projects directory".to_string());
+    }
+
+    Ok(canonical_file_path)
+}
+
 fn project_summary_from_dir(project_dir: &Path) -> Result<ProjectSummary, String> {
     let project_path = project_dir.join("project.json");
     let json_content = fs::read_to_string(&project_path)
@@ -212,6 +234,12 @@ pub fn save_binary_file(
     }
 
     fs::write(file_path, bytes).map_err(|error| format!("Failed to write binary file: {error}"))
+}
+
+#[tauri::command]
+pub fn read_binary_file(app: AppHandle, full_path: String) -> Result<Vec<u8>, String> {
+    let file_path = validate_file_in_projects(&app, &full_path)?;
+    fs::read(file_path).map_err(|error| format!("Failed to read binary file: {error}"))
 }
 
 #[tauri::command]

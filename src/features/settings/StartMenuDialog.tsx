@@ -84,8 +84,15 @@ export default function StartMenuDialog({
   };
 
   const handleOpenProject = async (project: ProjectSummary) => {
-    await loadProject(project.project_dir);
-    onClose();
+    try {
+      await loadProject(project.project_dir);
+      onClose();
+    } catch (error) {
+      const message =
+        error instanceof Error ? error.message : String(error);
+      window.alert(`Não foi possível abrir o projeto.\n\n${message}`);
+      throw error;
+    }
   };
 
   const handleRename = async (projectDir: string, newTitle: string) => {

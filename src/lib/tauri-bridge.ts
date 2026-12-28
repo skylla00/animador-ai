@@ -1,4 +1,4 @@
-import { convertFileSrc, invoke } from "@tauri-apps/api/core";
+import { invoke } from "@tauri-apps/api/core";
 
 export type ProjectMode = "animation" | "illustration";
 export type DiskLayerKind = "Lineart" | "Color";
@@ -159,20 +159,27 @@ export async function loadDiskImageToCanvas(
   fullFilePath: string,
   targetCanvas: HTMLCanvasElement,
 ): Promise<void> {
-  const image = new Image();
-
-  await new Promise<void>((resolve, reject) => {
-    image.onload = () => resolve();
-    image.onerror = () =>
-      reject(new Error(`Não foi possível carregar a imagem "${fullFilePath}".`));
-    image.src = convertFileSrc(fullFilePath);
+  const bytes = await invoke<number[]>("read_binary_file", {
+    fullPath: fullFilePath,
   });
+  const imageBitmap = await createImageBitmap(new Blob([new Uint8Array(bytes)]));
 
   const context = targetCanvas.getContext("2d");
   if (!context) {
+    imageBitmap.close();
     throw new Error("Não foi possível obter o contexto 2D do canvas.");
   }
 
-  context.clearRect(0, 0, targetCanvas.width, targetCanvas.height);
-  context.drawImage(image, 0, 0, targetCanvas.width, targetCanvas.height);
+  try {
+    context.clearRect(0, 0, targetCanvas.width, targetCanvas.height);
+    context.drawImage(
+      imageBitmap,
+      0,
+      0,
+      targetCanvas.width,
+      targetCanvas.height,
+    );
+  } finally {
+    imageBitmap.close();
+  }
 }

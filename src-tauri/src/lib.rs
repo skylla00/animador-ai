@@ -10,6 +10,7 @@ pub fn run() {
             commands::get_projects_dir,
             commands::save_project_json,
             commands::save_binary_file,
+            commands::read_binary_file,
             commands::load_project_json,
             commands::list_projects,
             commands::rename_project,
