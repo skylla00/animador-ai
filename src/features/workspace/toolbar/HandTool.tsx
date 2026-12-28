@@ -10,7 +10,7 @@ export default function HandTool() {
     <ToolButton
       icon={<Hand {...TOOL_ICON_PROPS} />}
       label="Mão"
-      title="Mão (arrastar)"
+      title="Mão (H)"
       isActive={isActive}
       onClick={() => setActiveTool("hand")}
     />

@@ -10,13 +10,11 @@ import {
   Trash2,
   Undo2,
 } from "lucide-react";
-import { useState } from "react";
 import ToolButton, { TOOL_ICON_PROPS } from "../../../components/ui/ToolButton";
 import type { useCanvasEngine } from "../../canvas/useCanvasEngine";
 import { useBrushStore } from "../../../stores/useBrushStore";
 import { useLayoutStore } from "../../../stores/useLayoutStore";
 import { useProjectStore } from "../../../stores/useProjectStore";
-import UnsavedChangesDialog from "../../settings/UnsavedChangesDialog";
 import BrushTool from "./BrushTool";
 import ColorTool from "./ColorTool";
 import FillTool from "./FillTool";
@@ -26,54 +24,28 @@ import SelectTool from "./SelectTool";
 
 interface TopToolbarProps {
   engine: ReturnType<typeof useCanvasEngine>;
+  onOpenStartMenu: () => void;
 }
 
 function Divider() {
   return <span aria-hidden="true" className="mx-1.5 h-7 w-px bg-line" />;
 }
 
-export default function TopToolbar({ engine }: TopToolbarProps) {
-  const [isUnsavedDialogOpen, setIsUnsavedDialogOpen] = useState(false);
-  const [saveError, setSaveError] = useState<string | null>(null);
+export default function TopToolbar({
+  engine,
+  onOpenStartMenu,
+}: TopToolbarProps) {
   const isEyedropperActive = useBrushStore(
     (state) => state.activeTool === "eyedropper",
   );
   const setActiveTool = useBrushStore((state) => state.setActiveTool);
   const theme = useLayoutStore((state) => state.theme);
   const toggleTheme = useLayoutStore((state) => state.toggleTheme);
-  const openStartMenu = useLayoutStore((state) => state.openStartMenu);
   const hasUnsavedChanges = useProjectStore(
     (state) => state.hasUnsavedChanges,
   );
   const isSaving = useProjectStore((state) => state.isSaving);
   const isDark = theme === "dark";
-
-  const handleOpenStartMenu = () => {
-    if (hasUnsavedChanges) {
-      setSaveError(null);
-      setIsUnsavedDialogOpen(true);
-    } else {
-      openStartMenu();
-    }
-  };
-
-  const handleSaveAndOpen = async () => {
-    setSaveError(null);
-    try {
-      await engine.saveProject();
-      setIsUnsavedDialogOpen(false);
-      openStartMenu();
-    } catch (error) {
-      console.error("Falha ao salvar o projeto:", error);
-      setSaveError("Não foi possível salvar o projeto.");
-    }
-  };
-
-  const handleDiscardAndOpen = () => {
-    useProjectStore.getState().clearDirtyState();
-    setIsUnsavedDialogOpen(false);
-    openStartMenu();
-  };
 
   return (
     <>
@@ -86,20 +58,22 @@ export default function TopToolbar({ engine }: TopToolbarProps) {
         icon={<FolderOpen {...TOOL_ICON_PROPS} />}
         label="Projetos / Início"
         aria-label="Abrir Menu Iniciar"
-        title="Projetos / Início"
+        title="Projetos / Início (Ctrl/Cmd+O)"
         disabled={isSaving}
-        onClick={handleOpenStartMenu}
+        onClick={onOpenStartMenu}
       />
       <Divider />
       <BrushTool
         tool="brush"
         label="Pincéis"
         icon={<Brush {...TOOL_ICON_PROPS} />}
+        shortcut="B"
       />
       <BrushTool
         tool="eraser"
         label="Borracha"
         icon={<Eraser {...TOOL_ICON_PROPS} />}
+        shortcut="E"
       />
       <Divider />
       <ColorTool />
@@ -107,7 +81,7 @@ export default function TopToolbar({ engine }: TopToolbarProps) {
         icon={<Pipette {...TOOL_ICON_PROPS} />}
         label="Conta-gotas"
         aria-label="Conta-Gotas"
-        title="Conta-Gotas (ou Alt + Clique)"
+        title="Conta-gotas (I)"
         isActive={isEyedropperActive}
         onClick={() => setActiveTool("eyedropper")}
       />
@@ -129,7 +103,7 @@ export default function TopToolbar({ engine }: TopToolbarProps) {
           icon={<Trash2 {...TOOL_ICON_PROPS} />}
           label="Limpar"
           aria-label="Limpar Camada"
-          title="Limpar Camada"
+          title="Limpar Camada (Delete)"
           isDanger
           onClick={engine.clearActiveLayer}
         />
@@ -183,14 +157,6 @@ export default function TopToolbar({ engine }: TopToolbarProps) {
         />
       </div>
       </div>
-      <UnsavedChangesDialog
-        isOpen={isUnsavedDialogOpen}
-        isSaving={isSaving}
-        error={saveError}
-        onSave={() => void handleSaveAndOpen()}
-        onDiscard={handleDiscardAndOpen}
-        onCancel={() => setIsUnsavedDialogOpen(false)}
-      />
     </>
   );
 }

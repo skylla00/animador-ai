@@ -72,6 +72,16 @@ export const BRUSH_PRESETS = [
     spacing: 0.14,
     softness: 0.08,
   },
+  {
+    id: "marker",
+    name: "Marker",
+    size: 14,
+    opacity: 0.65,
+    stabilization: 0.25,
+    type: "hard",
+    spacing: 0.2,
+    softness: 0.6,
+  },
 ] as const satisfies readonly BrushPreset[];
 
 export type BrushId = (typeof BRUSH_PRESETS)[number]["id"];

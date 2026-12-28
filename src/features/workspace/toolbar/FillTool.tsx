@@ -18,7 +18,7 @@ export default function FillTool() {
           icon={<PaintBucket {...TOOL_ICON_PROPS} />}
           label="Balde"
           aria-label="Balde de Tinta"
-          title="Balde de Tinta"
+          title="Balde de Tinta (G)"
           isActive={isActive}
           onClick={() => setActiveTool("fill")}
         />

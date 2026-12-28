@@ -51,7 +51,7 @@ export default function SelectTool({
           icon={<ModeIcon {...TOOL_ICON_PROPS} />}
           label="Seleção"
           aria-label={`Seleção: ${activeModeLabel}`}
-          title={`Seleção: ${activeModeLabel}`}
+          title="Seleção (M)"
           isActive={isActive}
           onClick={() => setActiveTool("select")}
         />

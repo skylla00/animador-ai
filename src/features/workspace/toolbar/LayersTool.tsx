@@ -105,12 +105,12 @@ export default function LayersTool({
       id="layers"
       onOpen={handleOpen}
       onClose={handleClose}
-      trigger={(isVisible) => (
+      trigger={() => (
         <ToolButton
           icon={<Layers {...TOOL_ICON_PROPS} />}
           label="Camadas"
           aria-haspopup="dialog"
-          title={isVisible ? "" : "Camadas"}
+          title="Camadas (L)"
         />
       )}
     >

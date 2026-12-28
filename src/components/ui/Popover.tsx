@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { AnimatePresence, motion } from "motion/react";
+import { useWorkspaceStore } from "../../stores/useWorkspaceStore";
 
 interface PopoverProps {
   id: string;
@@ -12,13 +13,18 @@ interface PopoverProps {
 
 /** Abre ao passar o mouse. */
 export default function Popover({
+  id,
   trigger,
   children,
   onOpen,
   onClose,
 }: PopoverProps) {
   const [isHovered, setIsHovered] = useState(false);
-  const isVisible = isHovered;
+  const isPinned = useWorkspaceStore(
+    (state) => state.pinnedPopoverId === id,
+  );
+  const closeRequest = useWorkspaceStore((state) => state.closeRequest);
+  const isVisible = isHovered || isPinned;
   const wasVisibleRef = useRef(false);
 
   useEffect(() => {
@@ -26,6 +32,10 @@ export default function Popover({
     if (wasVisibleRef.current && !isVisible) onClose?.();
     wasVisibleRef.current = isVisible;
   }, [isVisible, onClose, onOpen]);
+
+  useEffect(() => {
+    setIsHovered(false);
+  }, [closeRequest]);
 
   return (
     <div

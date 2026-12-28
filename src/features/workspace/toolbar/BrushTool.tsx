@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { motion } from "motion/react";
 import {
   Blend,
+  Brush,
   Layers,
   PaintBucket,
   PenLine,
@@ -24,15 +25,22 @@ const brushIcons = {
   "cel-shade": Layers,
   "soft-shade": Blend,
   airbrush: Wind,
+  marker: Brush,
 };
 
 interface BrushToolProps {
   tool: "brush" | "eraser";
   label: string;
   icon: ReactNode;
+  shortcut: "B" | "E";
 }
 
-export default function BrushTool({ tool, label, icon }: BrushToolProps) {
+export default function BrushTool({
+  tool,
+  label,
+  icon,
+  shortcut,
+}: BrushToolProps) {
   const isActive = useBrushStore((state) => state.activeTool === tool);
   const setActiveTool = useBrushStore((state) => state.setActiveTool);
   const activeBrushId = useBrushStore((state) => state.activeBrushId);
@@ -76,6 +84,7 @@ export default function BrushTool({ tool, label, icon }: BrushToolProps) {
         <ToolButton
           icon={icon}
           label={label}
+          title={`${tool === "brush" ? "Pincel" : "Borracha"} (${shortcut})`}
           isActive={isActive}
           onClick={() => setActiveTool(tool)}
         />
