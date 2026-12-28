@@ -302,12 +302,26 @@ export function drawBrushDot(
   context.restore();
 }
 
+// Distribui carimbos a cada `spacing` px, carregando a sobra entre segmentos.
+function stampPositions(
+  distance: number,
+  spacing: number,
+  carry: { distance: number },
+) {
+  const positions: number[] = [];
+  let at = spacing - carry.distance;
+  for (; at <= distance; at += spacing) positions.push(at / distance);
+  carry.distance = distance - (at - spacing);
+  return positions;
+}
+
 export function drawBrushSegment(
   context: CanvasRenderingContext2D,
   from: BrushStrokePoint,
   to: BrushStrokePoint,
   color: string,
   preset: BrushPreset,
+  carry: { distance: number },
 ) {
   if (preset.type === "hard") {
     context.save();
@@ -329,10 +343,8 @@ export function drawBrushSegment(
 
   const distance = Math.hypot(to.x - from.x, to.y - from.y);
   const spacing = Math.max(1, preset.size * preset.spacing);
-  const steps = Math.max(1, Math.ceil(distance / spacing));
 
-  for (let step = 1; step <= steps; step += 1) {
-    const progress = step / steps;
+  for (const progress of stampPositions(distance, spacing, carry)) {
     drawSoftStamp(
       context,
       {
@@ -368,6 +380,7 @@ export function drawEraserSegment(
   to: BrushStrokePoint,
   size: number,
   hardness: number,
+  carry: { distance: number },
 ) {
   if (hardness >= 100) {
     context.save();
@@ -389,10 +402,8 @@ export function drawEraserSegment(
 
   const distance = Math.hypot(to.x - from.x, to.y - from.y);
   const spacing = Math.max(1, size * 0.15);
-  const steps = Math.max(1, Math.ceil(distance / spacing));
 
-  for (let step = 1; step <= steps; step += 1) {
-    const progress = step / steps;
+  for (const progress of stampPositions(distance, spacing, carry)) {
     const point = {
       x: from.x + (to.x - from.x) * progress,
       y: from.y + (to.y - from.y) * progress,

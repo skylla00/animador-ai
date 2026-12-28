@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import type {
   MutableRefObject,
   PointerEvent as ReactPointerEvent,
@@ -16,6 +16,7 @@ import {
   floodFill,
 } from "./brushes";
 import type { BrushPreset } from "./brushes";
+import { createStabilizer } from "./stabilizer";
 import type { CanvasPoint } from "./types";
 
 type DrawingPoint = CanvasPoint & { pressure: number };
@@ -122,6 +123,12 @@ export function useDrawingTool({
   const strokeContextRef = useRef<CanvasRenderingContext2D | null>(null);
   const strokeSnapshotRef = useRef<ImageData | null>(null);
   const strokeLayerIdRef = useRef<string | null>(null);
+  const pointerIdRef = useRef<number | null>(null);
+  const stabilizerRef = useRef<ReturnType<typeof createStabilizer> | null>(null);
+  const frameRef = useRef(0);
+  const stampCarryRef = useRef({ distance: 0 });
+
+  useEffect(() => () => cancelAnimationFrame(frameRef.current), []);
 
   const historyActions = () => {
     if (!historyActionsRef.current) {
@@ -199,6 +206,8 @@ export function useDrawingTool({
   };
 
   const handleDrawDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    // Ignora um segundo dedo ou a palma da mão durante o traço.
+    if (isDrawing.current) return;
     const { activeTool } = useBrushStore.getState();
     const { activeLayerId, layers } = useProjectStore.getState();
     const alphaLock =
@@ -359,121 +368,146 @@ export function useDrawingTool({
 
     lastPoint.current = point;
     isDrawing.current = true;
+    pointerIdRef.current = event.pointerId;
+    stampCarryRef.current = { distance: 0 };
+    const stroke = brushStrokeRef.current;
+    stabilizerRef.current =
+      stroke || eraserStrokeRef.current
+        ? createStabilizer(
+            point,
+            stroke ? stroke.preset.stabilization : 0,
+            performance.now(),
+          )
+        : null;
+    // Mantém o traço alcançando o cursor mesmo com a caneta parada.
+    const tick = () => {
+      drawPoints(stabilizerRef.current?.advance(performance.now()) ?? []);
+      frameRef.current = requestAnimationFrame(tick);
+    };
+    cancelAnimationFrame(frameRef.current);
+    if (stabilizerRef.current) frameRef.current = requestAnimationFrame(tick);
   };
 
-  const handleDrawMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+  // Desenha todos os pontos no buffer e atualiza a camada uma única vez.
+  const drawPoints = (points: DrawingPoint[]) => {
     const context = contextRef.current;
-    const previousPoint = lastPoint.current;
-    if (!isDrawing.current || !context || !previousPoint) return;
-
-    const point: DrawingPoint = {
-      ...getCanvasPoint(event),
-      pressure: getPressure(event),
-    };
+    const strokeContext = strokeContextRef.current;
+    const snapshot = strokeSnapshotRef.current;
+    let previous = lastPoint.current;
+    if (!context || !strokeContext || !snapshot || !previous) return;
+    if (points.length === 0) return;
     const brushStroke = brushStrokeRef.current;
     const eraserStroke = eraserStrokeRef.current;
-    if (brushStroke) {
-      const smoothing = brushStroke.preset.stabilization;
-      point.x =
-        previousPoint.x + (point.x - previousPoint.x) * (1 - smoothing);
-      point.y =
-        previousPoint.y + (point.y - previousPoint.y) * (1 - smoothing);
-    }
+    const isFill = brushStroke?.preset.id === "fill";
+    const touched: CanvasPoint[] = [previous];
 
-    if (Math.hypot(point.x - previousPoint.x, point.y - previousPoint.y) < 0.5) {
-      return;
-    }
-
-    if (brushStroke) {
-      const strokeContext = strokeContextRef.current;
-      const snapshot = strokeSnapshotRef.current;
-      if (!strokeContext || !snapshot) {
-        throw new Error("O buffer do traço não está disponível.");
-      }
-      if (brushStroke.preset.id === "fill") {
+    for (const point of points) {
+      if (isFill) {
         fillPointsRef.current.push({ x: point.x, y: point.y });
-        strokeContext.clearRect(
-          0,
-          0,
-          strokeContext.canvas.width,
-          strokeContext.canvas.height,
-        );
-        drawFillPolygon(strokeContext, fillPointsRef.current, brushStroke.color);
-        const bounds = getStrokeBounds(
-          fillPointsRef.current,
-          1,
-          context.canvas.width,
-          context.canvas.height,
-        );
-        renderStrokePreview(
-          context,
-          snapshot,
-          strokeContext,
-          bounds,
-          brushStroke.preset.opacity,
-          brushStroke.alphaLock ? "source-atop" : "source-over",
-        );
-      } else {
+      } else if (brushStroke) {
         drawBrushSegment(
           strokeContext,
-          previousPoint,
+          previous,
           point,
           brushStroke.color,
           brushStroke.preset,
+          stampCarryRef.current,
         );
-        const bounds = getStrokeBounds(
-          [previousPoint, point],
-          brushStroke.preset.size / 2 + 1,
-          context.canvas.width,
-          context.canvas.height,
-        );
-        renderStrokePreview(
-          context,
-          snapshot,
+      } else if (eraserStroke) {
+        drawEraserSegment(
           strokeContext,
-          bounds,
-          brushStroke.preset.opacity,
-          brushStroke.alphaLock ? "source-atop" : "source-over",
+          previous,
+          point,
+          eraserStroke.size,
+          eraserStroke.hardness,
+          stampCarryRef.current,
         );
       }
-    } else if (eraserStroke) {
-      const strokeContext = strokeContextRef.current;
-      const snapshot = strokeSnapshotRef.current;
-      if (!strokeContext || !snapshot) {
-        throw new Error("O buffer do traço não está disponível.");
-      }
-      drawEraserSegment(
-        strokeContext,
-        previousPoint,
-        point,
-        eraserStroke.size,
-        eraserStroke.hardness,
+      touched.push(point);
+      previous = point;
+    }
+    lastPoint.current = previous;
+
+    if (brushStroke && isFill) {
+      strokeContext.clearRect(
+        0,
+        0,
+        strokeContext.canvas.width,
+        strokeContext.canvas.height,
       );
-      const bounds = getStrokeBounds(
-        [previousPoint, point],
-        eraserStroke.size / 2 + 1,
+      drawFillPolygon(strokeContext, fillPointsRef.current, brushStroke.color);
+    }
+    const size = brushStroke?.preset.size ?? eraserStroke?.size ?? 0;
+    renderStrokePreview(
+      context,
+      snapshot,
+      strokeContext,
+      getStrokeBounds(
+        isFill ? fillPointsRef.current : touched,
+        isFill ? 1 : size / 2 + 1,
         context.canvas.width,
         context.canvas.height,
-      );
-      renderStrokePreview(
-        context,
-        snapshot,
-        strokeContext,
-        bounds,
-        eraserStroke.opacity,
-        "destination-out",
-      );
-    } else {
-      context.beginPath();
-      context.moveTo(previousPoint.x, previousPoint.y);
-      context.lineTo(point.x, point.y);
-      context.stroke();
-    }
-    lastPoint.current = point;
+      ),
+      brushStroke?.preset.opacity ?? eraserStroke?.opacity ?? 1,
+      brushStroke
+        ? brushStroke.alphaLock
+          ? "source-atop"
+          : "source-over"
+        : "destination-out",
+    );
   };
 
-  const handleDrawUp = () => {
+  const handleDrawMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (!isDrawing.current || event.pointerId !== pointerIdRef.current) return;
+    const stabilizer = stabilizerRef.current;
+    if (!stabilizer) {
+      const context = contextRef.current;
+      const previous = lastPoint.current;
+      if (!context || !previous) return;
+      const point = { ...getCanvasPoint(event), pressure: getPressure(event) };
+      context.beginPath();
+      context.moveTo(previous.x, previous.y);
+      context.lineTo(point.x, point.y);
+      context.stroke();
+      lastPoint.current = point;
+      return;
+    }
+
+    // Usa todas as amostras da mesa, não só uma por quadro.
+    const native = event.nativeEvent;
+    const coalesced = native.getCoalescedEvents?.() ?? [];
+    const samples = coalesced.length > 0 ? coalesced : [native];
+    const now = performance.now();
+    const first = samples[0].timeStamp;
+    const span = samples[samples.length - 1].timeStamp - first;
+    const currentTarget = event.currentTarget;
+    samples.forEach((sample, index) => {
+      const { clientX, clientY, pointerType, pressure } = sample;
+      const synthetic = {
+        currentTarget,
+        clientX,
+        clientY,
+        pointerType,
+        pressure,
+      } as ReactPointerEvent<HTMLDivElement>;
+      // Preserva o intervalo real entre amostras, terminando em `now`.
+      const time = now - (span - (sample.timeStamp - first));
+      drawPoints(
+        stabilizer.move(
+          { ...getCanvasPoint(synthetic), pressure: getPressure(synthetic) },
+          index === samples.length - 1 ? now : time,
+        ),
+      );
+    });
+  };
+
+  const handleDrawUp = (event?: ReactPointerEvent<HTMLDivElement>) => {
+    if (event && isDrawing.current && event.pointerId !== pointerIdRef.current) {
+      return;
+    }
+    cancelAnimationFrame(frameRef.current);
     if (isDrawing.current) {
+      drawPoints(stabilizerRef.current?.finish() ?? []);
       const snapshot = strokeSnapshotRef.current;
       const layerId = strokeLayerIdRef.current;
       if (snapshot && layerId) {
@@ -490,6 +524,8 @@ export function useDrawingTool({
     }
 
     isDrawing.current = false;
+    pointerIdRef.current = null;
+    stabilizerRef.current = null;
     lastPoint.current = null;
     fillPointsRef.current = [];
     brushStrokeRef.current = null;

@@ -868,7 +868,7 @@ export function useCanvasEngine() {
       markCurrentFrameDirty();
       return;
     }
-    drawing.handleDrawUp();
+    drawing.handleDrawUp(event);
     markCurrentFrameDirty();
     notifyLayerCanvasUpdated();
   };
