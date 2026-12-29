@@ -1,9 +1,14 @@
 import { useCallback, useEffect, useRef } from "react";
 import type { PointerEvent as ReactPointerEvent, RefObject, WheelEvent as ReactWheelEvent } from "react";
 import { useBrushStore } from "../../stores/useBrushStore";
+import { getPanCursor } from "./cursorUtils";
 
 const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
 const EDGE = 80;
+const MIN_ZOOM = 0.1;
+const MAX_ZOOM = 16;
+const ZOOM_SMOOTHING = 60;
+const ZOOM_EPSILON = 0.00001;
 const INITIAL = { x: 0, y: 0, zoom: 1, rotation: 0, flipped: false };
 // Há um único palco; zoom 1 = folha ajustada ao espaço livre.
 let camera = { ...INITIAL };
@@ -27,13 +32,17 @@ export function useCamera(wrapperRef: RefObject<HTMLDivElement | null>) {
   const spacePressed = useRef(false);
   const drag = useRef<{ x: number; y: number; cx: number; cy: number; rotate: boolean; angle: number; start: typeof INITIAL } | null>(null);
   const listeners = useRef(new Set<() => void>());
+  const targetZoomRef = useRef(1);
+  const animationFrameRef = useRef<number | null>(null);
+  const isZoomingRef = useRef(false);
+  const anchorRef = useRef<{ x: number; y: number; worldX: number; worldY: number } | null>(null);
 
   const subscribeToZoom = useCallback((listener: () => void) => {
     listeners.current.add(listener);
     return () => void listeners.current.delete(listener);
   }, []);
 
-  const update = useCallback((patch: Partial<typeof INITIAL>) => {
+  const update = useCallback((patch: Partial<typeof INITIAL>, skipEdge = false) => {
     camera = { ...camera, ...patch };
     const el = wrapperRef.current;
     if (!el) return;
@@ -44,7 +53,7 @@ export function useCamera(wrapperRef: RefObject<HTMLDivElement | null>) {
     draw();
     // Limite suave: ao menos EDGE px da folha ficam visíveis.
     const view = el.parentElement?.getBoundingClientRect();
-    if (view) {
+    if (view && !skipEdge && !isZoomingRef.current) {
       const r = el.getBoundingClientRect();
       const fix = (lo: number, hi: number, min: number, max: number) =>
         hi < min + EDGE ? min + EDGE - hi : lo > max - EDGE ? max - EDGE - lo : 0;
@@ -55,28 +64,129 @@ export function useCamera(wrapperRef: RefObject<HTMLDivElement | null>) {
     listeners.current.forEach((listener) => listener());
   }, [wrapperRef]);
 
-  // Mantém fixo o ponto da tela (âncora); sem âncora, o centro da folha.
-  const setZoom = useCallback((value: number, anchor?: { x: number; y: number }) => {
-    const zoom = clamp(value, 0.1, 16);
-    const el = wrapperRef.current;
-    if (!el) return;
-    const r = el.getBoundingClientRect();
-    const k = 1 - zoom / camera.zoom;
-    const dx = anchor ? anchor.x - (r.left + r.width / 2) : 0;
-    const dy = anchor ? anchor.y - (r.top + r.height / 2) : 0;
-    update({ zoom, x: camera.x + dx * k, y: camera.y + dy * k });
-  }, [update, wrapperRef]);
-
-  // 1 = um pixel do desenho por pixel de tela.
   const pixelRatio = () => {
     const el = wrapperRef.current;
     const canvas = el?.querySelector("canvas");
     return el && canvas ? el.offsetWidth / canvas.width : 1;
   };
+
+  const snapZoomTo100 = useCallback((value: number) => {
+    const zoomAt100 = 1 / pixelRatio();
+    const percent = value * pixelRatio() * 100;
+    const distance = Math.abs(percent - 100);
+    if (distance >= 2) return value;
+    if (distance < 0.15) return zoomAt100;
+    const strength = 0.35 * (1 - distance / 2) ** 2;
+    return value + (zoomAt100 - value) * strength;
+  }, [wrapperRef]);
+
+  const captureAnchor = useCallback((anchor?: { x: number; y: number }) => {
+    const el = wrapperRef.current;
+    if (!el) {
+      anchorRef.current = null;
+      return;
+    }
+    const r = el.getBoundingClientRect();
+    const centerX = r.left + r.width / 2;
+    const centerY = r.top + r.height / 2;
+    const x = anchor?.x ?? centerX;
+    const y = anchor?.y ?? centerY;
+    const dx = x - centerX;
+    const dy = y - centerY;
+    const rotation = (-camera.rotation * Math.PI) / 180;
+    const worldX =
+      ((dx * Math.cos(rotation) - dy * Math.sin(rotation)) / camera.zoom) *
+      (camera.flipped ? -1 : 1);
+    const worldY =
+      (dx * Math.sin(rotation) + dy * Math.cos(rotation)) / camera.zoom;
+    anchorRef.current = { x, y, worldX, worldY };
+  }, [wrapperRef]);
+
+  const applyZoomToPoint = useCallback((zoom: number) => {
+    const el = wrapperRef.current;
+    const anchor = anchorRef.current;
+    if (!el || !anchor) return;
+    const r = el.getBoundingClientRect();
+    const centerX = r.left + r.width / 2;
+    const centerY = r.top + r.height / 2;
+    const baseCenterX = centerX - camera.x;
+    const baseCenterY = centerY - camera.y;
+    const rotation = (camera.rotation * Math.PI) / 180;
+    const flipped = camera.flipped ? -1 : 1;
+    const screenX =
+      (anchor.worldX * flipped) * zoom * Math.cos(rotation) -
+      anchor.worldY * zoom * Math.sin(rotation);
+    const screenY =
+      (anchor.worldX * flipped) * zoom * Math.sin(rotation) +
+      anchor.worldY * zoom * Math.cos(rotation);
+    const desiredCenterX = anchor.x - screenX;
+    const desiredCenterY = anchor.y - screenY;
+    update(
+      {
+        zoom,
+        x: desiredCenterX - baseCenterX,
+        y: desiredCenterY - baseCenterY,
+      },
+      true,
+    );
+  }, [update, wrapperRef]);
+
+  const stopZoomAnimation = useCallback(() => {
+    if (animationFrameRef.current !== null) {
+      cancelAnimationFrame(animationFrameRef.current);
+      animationFrameRef.current = null;
+    }
+    isZoomingRef.current = false;
+  }, []);
+
+  const startZoomAnimation = useCallback(() => {
+    const difference = targetZoomRef.current - camera.zoom;
+    if (Math.abs(difference) < ZOOM_EPSILON) {
+      stopZoomAnimation();
+      return;
+    }
+    isZoomingRef.current = true;
+    if (animationFrameRef.current !== null) return;
+    let previousTime: number | null = null;
+    const tick = (time: number) => {
+      if (previousTime === null) previousTime = time;
+      const deltaSeconds = Math.min((time - previousTime) / 1000, 0.05);
+      previousTime = time;
+      const alpha = 1 - Math.exp(-deltaSeconds * ZOOM_SMOOTHING);
+      const target = targetZoomRef.current;
+      const nextZoom =
+        Math.abs(target - camera.zoom) < ZOOM_EPSILON
+          ? target
+          : camera.zoom + (target - camera.zoom) * alpha;
+      applyZoomToPoint(nextZoom);
+      if (Math.abs(target - nextZoom) < ZOOM_EPSILON) {
+        applyZoomToPoint(target);
+        animationFrameRef.current = null;
+        isZoomingRef.current = false;
+        return;
+      }
+      animationFrameRef.current = requestAnimationFrame(tick);
+    };
+    animationFrameRef.current = requestAnimationFrame(tick);
+  }, [applyZoomToPoint, stopZoomAnimation]);
+
+  // Mantém fixo o ponto da tela (âncora); sem âncora, o centro da folha.
+  const setZoom = useCallback((value: number, anchor?: { x: number; y: number }) => {
+    const zoom = snapZoomTo100(clamp(value, MIN_ZOOM, MAX_ZOOM));
+    targetZoomRef.current = clamp(zoom, MIN_ZOOM, MAX_ZOOM);
+    captureAnchor(anchor);
+    startZoomAnimation();
+  }, [captureAnchor, snapZoomTo100, startZoomAnimation]);
+
   const getZoomPercent = useCallback(() => camera.zoom * pixelRatio() * 100, []);
-  const zoomIn = useCallback(() => setZoom(camera.zoom * 1.2), [setZoom]);
-  const zoomOut = useCallback(() => setZoom(camera.zoom / 1.2), [setZoom]);
-  const resetView = useCallback(() => update({ x: 0, y: 0, zoom: 1, rotation: 0 }), [update]);
+  const zoomIn = useCallback(() => setZoom(targetZoomRef.current * 1.2), [setZoom]);
+  const zoomOut = useCallback(() => setZoom(targetZoomRef.current / 1.2), [setZoom]);
+  const resetView = useCallback(() => {
+    stopZoomAnimation();
+    targetZoomRef.current = 1;
+    anchorRef.current = null;
+    update({ x: 0, y: 0, zoom: 1, rotation: 0 });
+  }, [stopZoomAnimation, update]);
   const controls = {
     getRotation: useCallback(() => Math.round(camera.rotation), []),
     getFlipped: useCallback(() => camera.flipped, []),
@@ -87,7 +197,11 @@ export function useCamera(wrapperRef: RefObject<HTMLDivElement | null>) {
 
   const handleWheel = (event: ReactWheelEvent<HTMLDivElement>) => {
     event.preventDefault();
-    setZoom(camera.zoom * Math.exp(-event.deltaY * (event.ctrlKey ? 0.01 : 0.001)), { x: event.clientX, y: event.clientY });
+    setZoom(
+      targetZoomRef.current *
+        Math.exp(-event.deltaY * (event.ctrlKey ? 0.01 : 0.001)),
+      { x: event.clientX, y: event.clientY },
+    );
   };
 
   const startPan = (event: ReactPointerEvent<HTMLDivElement>) => {
@@ -129,11 +243,19 @@ export function useCamera(wrapperRef: RefObject<HTMLDivElement | null>) {
 
   useEffect(() => {
     camera = { ...INITIAL };
+    targetZoomRef.current = 1;
+    anchorRef.current = null;
+    stopZoomAnimation();
     const typing = (t: EventTarget | null) =>
       t instanceof HTMLElement && (t.isContentEditable || !!t.closest("input, textarea, select"));
     const cursor = () => {
       const el = wrapperRef.current;
-      if (el) el.style.cursor = spacePressed.current || useBrushStore.getState().activeTool === "hand" ? "grab" : "crosshair";
+      if (el) {
+        el.style.cursor = getPanCursor(
+          useBrushStore.getState().activeTool,
+          spacePressed.current,
+        );
+      }
     };
     const down = (e: KeyboardEvent) => {
       if (typing(e.target)) return;
@@ -161,13 +283,14 @@ export function useCamera(wrapperRef: RefObject<HTMLDivElement | null>) {
     window.addEventListener("keyup", up);
     window.addEventListener("blur", up);
     return () => {
+      stopZoomAnimation();
       observer.disconnect();
       window.clearTimeout(firstFit);
       window.removeEventListener("keydown", down);
       window.removeEventListener("keyup", up);
       window.removeEventListener("blur", up);
     };
-  }, []);
+  }, [stopZoomAnimation]);
 
   return { getZoomPercent, subscribeToZoom, setZoom, zoomIn, zoomOut, resetView, handleWheel, isPanning, spacePressed, startPan, movePan, endPan, camera: controls };
 }

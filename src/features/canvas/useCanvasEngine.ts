@@ -882,6 +882,7 @@ export function useCanvasEngine() {
     handlePointerUp: finishDrawing,
     handlePointerCancel: finishDrawing,
     handleWheel,
+    spacePressed,
     getZoomPercent,
     subscribeToZoom,
     setZoom,
