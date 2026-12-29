@@ -10,6 +10,7 @@ import CameraHud from "./canvas-controls/CameraHud";
 import { useProjectStore } from "../../stores/useProjectStore";
 import UnsavedChangesDialog from "../settings/UnsavedChangesDialog";
 import ExportModal from "../export/ExportModal";
+import ShortcutHint from "../../components/ui/ShortcutHint";
 import { useWorkspaceShortcuts } from "./useWorkspaceShortcuts";
 
 interface WorkspaceLayoutProps {
@@ -131,6 +132,7 @@ export default function WorkspaceLayout({ engine }: WorkspaceLayoutProps) {
         isOpen={isExportModalOpen}
         onClose={closeExportModal}
       />
+      <ShortcutHint />
     </main>
   );
 }

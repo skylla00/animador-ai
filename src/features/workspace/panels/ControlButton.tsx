@@ -3,6 +3,7 @@ import { motion } from "motion/react";
 
 interface ControlButtonProps {
   label: string;
+  shortcut?: string;
   onClick: () => void;
   variant?: "default" | "primary";
   isActive?: boolean;
@@ -12,6 +13,7 @@ interface ControlButtonProps {
 
 export default function ControlButton({
   label,
+  shortcut,
   onClick,
   variant = "default",
   isActive,
@@ -29,7 +31,9 @@ export default function ControlButton({
     <motion.button
       type="button"
       aria-label={label}
-      title={label}
+      title={shortcut ? undefined : label}
+      data-hint={shortcut ? label : undefined}
+      data-shortcut={shortcut}
       aria-pressed={isActive}
       disabled={disabled}
       onClick={onClick}

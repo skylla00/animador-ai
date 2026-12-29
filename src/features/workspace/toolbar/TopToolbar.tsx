@@ -60,7 +60,8 @@ export default function TopToolbar({
         icon={<FolderOpen {...TOOL_ICON_PROPS} />}
         label="Projetos / Início"
         aria-label="Abrir Menu Iniciar"
-        title="Projetos / Início (Ctrl/Cmd+O)"
+        title="Projetos / Início"
+          shortcut="Ctrl+O"
         disabled={isSaving}
         onClick={onOpenStartMenu}
       />
@@ -83,7 +84,8 @@ export default function TopToolbar({
         icon={<Pipette {...TOOL_ICON_PROPS} />}
         label="Conta-gotas"
         aria-label="Conta-Gotas"
-        title="Conta-gotas (I)"
+        title="Conta-gotas"
+          shortcut="I"
         isActive={isEyedropperActive}
         onClick={() => setActiveTool("eyedropper")}
       />
@@ -105,21 +107,24 @@ export default function TopToolbar({
           icon={<Trash2 {...TOOL_ICON_PROPS} />}
           label="Limpar"
           aria-label="Limpar Camada"
-          title="Limpar Camada (Delete)"
+          title="Limpar camada"
+          shortcut="Delete"
           isDanger
           onClick={engine.clearActiveLayer}
         />
         <ToolButton
           icon={<Undo2 {...TOOL_ICON_PROPS} />}
           label="Desfazer"
-          title="Desfazer (Ctrl+Z)"
+          title="Desfazer"
+          shortcut="Ctrl+Z"
           disabled={!engine.canUndo}
           onClick={engine.undo}
         />
         <ToolButton
           icon={<Redo2 {...TOOL_ICON_PROPS} />}
           label="Refazer"
-          title="Refazer (Ctrl+Y)"
+          title="Refazer"
+          shortcut="Ctrl+Y"
           disabled={!engine.canRedo}
           onClick={engine.redo}
         />
@@ -138,7 +143,8 @@ export default function TopToolbar({
           label={isSaving ? "Salvando projeto" : "Salvar projeto"}
           aria-label={isSaving ? "Salvando projeto" : "Salvar projeto"}
           aria-busy={isSaving}
-          title="Salvar projeto (Ctrl/Cmd+S)"
+          title="Salvar projeto"
+          shortcut="Ctrl+S"
           disabled={isSaving}
           onClick={() =>
             void engine.saveProject().catch((error: unknown) => {
@@ -150,7 +156,8 @@ export default function TopToolbar({
         <ToolButton
           icon={<Download {...TOOL_ICON_PROPS} />}
           label="Exportar"
-          title="Exportar (Ctrl+E)"
+          title="Exportar"
+          shortcut="Ctrl+E"
           disabled={isSaving}
           onClick={openExportModal}
         />

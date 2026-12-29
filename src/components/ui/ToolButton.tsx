@@ -8,6 +8,7 @@ interface ToolButtonProps
   label: string;
   isActive?: boolean;
   isDanger?: boolean;
+  shortcut?: string;
 }
 
 export default function ToolButton({
@@ -17,6 +18,7 @@ export default function ToolButton({
   isDanger = false,
   className = "",
   title,
+  shortcut,
   ...props
 }: ToolButtonProps) {
   const tone = isActive
@@ -30,7 +32,9 @@ export default function ToolButton({
       type="button"
       aria-pressed={isActive}
       aria-label={label}
-      title={title ?? label}
+      title={shortcut ? undefined : (title ?? label)}
+      data-hint={shortcut ? (title ?? label) : undefined}
+      data-shortcut={shortcut}
       {...props}
       className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border [&>svg]:size-[22px] transition-colors disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent ${tone} ${className}`}
     >

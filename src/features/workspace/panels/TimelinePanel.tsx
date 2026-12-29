@@ -87,6 +87,7 @@ export default function TimelinePanel({
         <div className="flex items-center gap-3 justify-self-center">
           <ControlButton
             label="Onion skin"
+            shortcut="O"
             isActive={onionSkinEnabled}
             onClick={toggleOnionSkin}
           >
@@ -97,6 +98,7 @@ export default function TimelinePanel({
 
           <ControlButton
             label="Frame anterior"
+            shortcut=","
             disabled={previousDisabled}
             onClick={selectPrevious}
           >
@@ -111,6 +113,7 @@ export default function TimelinePanel({
           </ControlButton>
           <ControlButton
             label="Próximo frame"
+            shortcut="."
             disabled={nextDisabled}
             onClick={selectNext}
           >
@@ -128,6 +131,7 @@ export default function TimelinePanel({
 
           <ControlButton
             label="Adicionar quadro"
+            shortcut="N"
             disabled={isPlaying}
             onClick={onCreateFrame}
           >

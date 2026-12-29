@@ -110,7 +110,8 @@ export default function LayersTool({
           icon={<Layers {...TOOL_ICON_PROPS} />}
           label="Camadas"
           aria-haspopup="dialog"
-          title="Camadas (L)"
+          title="Camadas"
+          shortcut="L"
         />
       )}
     >

@@ -398,7 +398,8 @@ export default function ColorTool() {
           label="Cor"
           aria-label="Selecionar cor do pincel"
           aria-haspopup="dialog"
-          title="Cor (C)"
+          title="Cor"
+          shortcut="C"
         />
       }
     >

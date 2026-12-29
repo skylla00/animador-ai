@@ -84,7 +84,8 @@ export default function BrushTool({
         <ToolButton
           icon={icon}
           label={label}
-          title={`${tool === "brush" ? "Pincel" : "Borracha"} (${shortcut})`}
+          title={tool === "brush" ? "Pincel" : "Borracha"}
+          shortcut={shortcut}
           isActive={isActive}
           onClick={() => setActiveTool(tool)}
         />
@@ -337,10 +338,11 @@ export default function BrushTool({
 
         {tool === "brush" && (
           <div aria-label="Pincéis" className="grid gap-1 border-t border-line pt-2">
-            {BRUSH_PRESETS.map((preset) => (
+            {BRUSH_PRESETS.map((preset, index) => (
               <BrushPresetButton
                 key={preset.id}
                 preset={preset}
+                shortcut={String(index + 1)}
                 active={activeBrushId === preset.id}
                 color={color}
                 onSelect={(id) => {
@@ -358,11 +360,13 @@ export default function BrushTool({
 
 function BrushPresetButton({
   preset,
+  shortcut,
   active,
   color,
   onSelect,
 }: {
   preset: BrushPreset;
+  shortcut: string;
   active: boolean;
   color: string;
   onSelect: (id: BrushId) => void;
@@ -374,6 +378,8 @@ function BrushPresetButton({
     <motion.button
       type="button"
       aria-pressed={active}
+      data-hint={preset.name}
+      data-shortcut={shortcut}
       onClick={() => onSelect(preset.id as BrushId)}
       whileHover={{ x: 2 }}
       whileTap={{ scale: 0.98 }}
