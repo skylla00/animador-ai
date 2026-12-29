@@ -212,8 +212,14 @@ export default function ExportModal({
     </div>
   ) : (
     <div className="flex items-center justify-end gap-2">
-      <Button onClick={onClose}>Cancelar</Button>
-      <Button variant="primary" onClick={handleExport}>
+      <Button className="h-7! min-w-20 text-[13px]!" onClick={onClose}>
+        Cancelar
+      </Button>
+      <Button
+        variant="primary"
+        className="h-7! min-w-20 text-[13px]!"
+        onClick={handleExport}
+      >
         Exportar
       </Button>
     </div>
@@ -242,12 +248,12 @@ export default function ExportModal({
           </div>
         </div>
       ) : (
-        <div className="grid gap-5">
+        <div className="grid gap-4">
           <fieldset>
-            <legend className="mb-2 text-xs font-medium text-muted">
+            <legend className="mb-1.5 text-xs font-medium text-muted">
               Formato
             </legend>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="divide-y divide-line overflow-hidden rounded-lg border border-line bg-surface">
               {formatOptions.map((option) => {
                 const selected = option.format === format;
                 return (
@@ -257,17 +263,16 @@ export default function ExportModal({
                     role="radio"
                     aria-checked={selected}
                     onClick={() => selectFormat(option.format)}
-                    className={`rounded-md border px-3 py-2 text-left transition-colors ${
-                      selected
-                        ? "border-accent bg-accent-soft"
-                        : "border-line bg-surface-2 hover:bg-hover"
+                    className={`flex w-full items-center gap-3 px-3 py-1.5 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent ${
+                      selected ? "bg-accent-soft" : "hover:bg-hover"
                     }`}
                   >
-                    <span className="block text-sm font-medium text-fg">
-                      {option.label}
-                    </span>
-                    <span className="mt-0.5 block text-[11px] text-muted">
+                    <span className="text-[13px] text-fg">{option.label}</span>
+                    <span className="ml-auto text-xs text-muted">
                       {option.description}
+                    </span>
+                    <span aria-hidden="true" className="w-3 text-[13px] text-accent">
+                      {selected ? "✓" : ""}
                     </span>
                   </button>
                 );
@@ -275,36 +280,40 @@ export default function ExportModal({
             </div>
           </fieldset>
 
-          <fieldset>
-            <legend className="mb-2 text-xs font-medium text-muted">
-              Escala
-            </legend>
-            <div className="grid grid-cols-2 gap-2">
+          <fieldset className="flex items-center justify-between gap-4">
+            <legend className="sr-only">Escala</legend>
+            <div>
+              <p aria-hidden="true" className="text-[13px] text-fg">
+                Escala
+              </p>
+              <p className="text-xs tabular-nums text-muted">
+                {outputWidth} × {outputHeight} pixels
+              </p>
+            </div>
+            <div className="grid w-32 grid-cols-2 rounded-lg bg-hover p-0.5">
               {([1, 2] as const).map((option) => (
                 <button
                   key={option}
                   type="button"
                   aria-pressed={scale === option}
                   onClick={() => setScale(option)}
-                  className={`rounded-md border px-3 py-2 text-sm ${
+                  className={`rounded-md py-0.5 text-[13px] focus-visible:outline-2 focus-visible:outline-accent ${
                     scale === option
-                      ? "border-accent bg-accent-soft text-fg"
-                      : "border-line bg-surface-2 text-muted hover:bg-hover"
+                      ? "bg-surface-2 text-fg shadow-sm dark:bg-track"
+                      : "text-muted hover:text-fg"
                   }`}
                 >
                   {option}x
                 </button>
               ))}
             </div>
-            <p className="mt-2 text-xs tabular-nums text-muted">
-              {outputWidth} × {outputHeight} pixels
-            </p>
           </fieldset>
 
+          <div className="divide-y divide-line rounded-lg border border-line bg-surface px-3 empty:hidden">
           {formatSupportsTransparency(format) ? (
-            <div className="flex items-center justify-between gap-4">
+            <div className="flex items-center justify-between gap-4 py-2">
               <div>
-                <p className="text-sm font-medium text-fg">
+                <p className="text-[13px] text-fg">
                   Fundo transparente
                 </p>
                 <p className="mt-0.5 text-xs text-muted">
@@ -318,17 +327,17 @@ export default function ExportModal({
                 onClick={() =>
                   setTransparentBackground((current) => !current)
                 }
-                className={`relative h-6 w-10 rounded-full border transition-colors ${
+                className={`relative h-[22px] w-[38px] shrink-0 rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
                   transparentBackground
-                    ? "border-accent bg-accent"
-                    : "border-line bg-track"
+                    ? "bg-accent"
+                    : "bg-track"
                 }`}
               >
                 <span
-                  className={`absolute top-0.5 size-5 rounded-full bg-white shadow-sm transition-transform ${
+                  className={`absolute left-0.5 top-0.5 size-[18px] rounded-full bg-white shadow-sm transition-transform ${
                     transparentBackground
-                      ? "translate-x-[18px]"
-                      : "translate-x-0.5"
+                      ? "translate-x-4"
+                      : "translate-x-0"
                   }`}
                 />
               </button>
@@ -337,9 +346,9 @@ export default function ExportModal({
 
           {!transparentBackground ||
           !formatSupportsTransparency(format) ? (
-            <label className="flex items-center justify-between gap-4">
+            <label className="flex items-center justify-between gap-4 py-2">
               <span>
-                <span className="block text-sm font-medium text-fg">
+                <span className="block text-[13px] text-fg">
                   Cor de fundo
                 </span>
                 <span className="mt-0.5 block text-xs text-muted">
@@ -354,7 +363,7 @@ export default function ExportModal({
                   onChange={(event) =>
                     setBackgroundColor(event.currentTarget.value)
                   }
-                  className="h-9 w-12 cursor-pointer rounded-md border border-line bg-surface-2 p-1"
+                  className="h-6 w-10 cursor-pointer rounded-md border border-line bg-surface-2 p-0.5"
                 />
                 <code className="text-xs uppercase text-muted">
                   {backgroundColor}
@@ -364,33 +373,37 @@ export default function ExportModal({
           ) : null}
 
           {format === "jpeg" && (
-            <Slider
-              label="Qualidade JPEG"
-              value={jpegQuality}
-              min={70}
-              max={100}
-              unit="%"
-              ariaLabel="Qualidade JPEG"
-              onChange={setJpegQuality}
-            />
+            <div className="py-2">
+              <Slider
+                label="Qualidade JPEG"
+                value={jpegQuality}
+                min={70}
+                max={100}
+                unit="%"
+                ariaLabel="Qualidade JPEG"
+                onChange={setJpegQuality}
+              />
+            </div>
           )}
 
           {(format === "mp4" || format === "gif") && (
-            <Slider
-              label="FPS"
-              value={fps}
-              min={1}
-              max={60}
-              unit=""
-              ariaLabel="FPS da exportação"
-              onChange={setFps}
-            />
+            <div className="py-2">
+              <Slider
+                label="FPS"
+                value={fps}
+                min={1}
+                max={60}
+                unit=""
+                ariaLabel="FPS da exportação"
+                onChange={setFps}
+              />
+            </div>
           )}
 
           {format === "gif" && (
-            <div className="flex items-center justify-between gap-4">
+            <div className="flex items-center justify-between gap-4 py-2">
               <div>
-                <p className="text-sm font-medium text-fg">
+                <p className="text-[13px] text-fg">
                   Repetir continuamente
                 </p>
                 <p className="mt-0.5 text-xs text-muted">
@@ -402,22 +415,24 @@ export default function ExportModal({
                 role="switch"
                 aria-checked={loopGif}
                 onClick={() => setLoopGif((current) => !current)}
-                className={`relative h-6 w-10 rounded-full border transition-colors ${
+                className={`relative h-[22px] w-[38px] shrink-0 rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
                   loopGif
-                    ? "border-accent bg-accent"
-                    : "border-line bg-track"
+                    ? "bg-accent"
+                    : "bg-track"
                 }`}
               >
                 <span
-                  className={`absolute top-0.5 size-5 rounded-full bg-white shadow-sm transition-transform ${
+                  className={`absolute left-0.5 top-0.5 size-[18px] rounded-full bg-white shadow-sm transition-transform ${
                     loopGif
-                      ? "translate-x-[18px]"
-                      : "translate-x-0.5"
+                      ? "translate-x-4"
+                      : "translate-x-0"
                   }`}
                 />
               </button>
             </div>
           )}
+
+          </div>
 
           {error && (
             <p role="alert" className="text-sm leading-5 text-danger">
