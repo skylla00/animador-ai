@@ -12,6 +12,8 @@ const ZOOM_EPSILON = 0.00001;
 const INITIAL = { x: 0, y: 0, zoom: 1, rotation: 0, flipped: false };
 // Há um único palco; zoom 1 = folha ajustada ao espaço livre.
 let camera = { ...INITIAL };
+const toTransform = (view: typeof INITIAL) =>
+  `translate3d(${view.x}px, ${view.y}px, 0) scale(${view.zoom}) rotate(${view.rotation}deg) scaleX(${view.flipped ? -1 : 1})`;
 
 // Inverso de translate → scale → rotate → scaleX, com origem no centro da folha.
 export function screenToCanvas(el: HTMLElement, clientX: number, clientY: number, width: number, height: number) {
@@ -48,7 +50,7 @@ export function useCamera(wrapperRef: RefObject<HTMLDivElement | null>) {
     if (!el) return;
     const draw = () => {
       el.style.transformOrigin = "50% 50%";
-      el.style.transform = `translate3d(${camera.x}px, ${camera.y}px, 0) scale(${camera.zoom}) rotate(${camera.rotation}deg) scaleX(${camera.flipped ? -1 : 1})`;
+      el.style.transform = toTransform(camera);
     };
     draw();
     // Limite suave: ao menos EDGE px da folha ficam visíveis.
@@ -62,6 +64,25 @@ export function useCamera(wrapperRef: RefObject<HTMLDivElement | null>) {
       draw();
     }
     listeners.current.forEach((listener) => listener());
+  }, [wrapperRef]);
+
+  // Anima a folha nas ações dos botões; arrastar e zoom seguem imediatos.
+  const viewAnimation = useRef<Animation | null>(null);
+  const animateView = useCallback((change: () => void) => {
+    viewAnimation.current?.cancel();
+    const from = { ...camera };
+    change();
+    const el = wrapperRef.current;
+    if (!el || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    // Gira sempre pelo caminho mais curto, inclusive ao cruzar ±180°.
+    const turn = ((camera.rotation - from.rotation + 540) % 360) - 180;
+    viewAnimation.current = el.animate(
+      [
+        { transform: toTransform(from) },
+        { transform: toTransform({ ...camera, rotation: from.rotation + turn }) },
+      ],
+      { duration: 320, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
+    );
   }, [wrapperRef]);
 
   const pixelRatio = () => {
@@ -174,6 +195,7 @@ export function useCamera(wrapperRef: RefObject<HTMLDivElement | null>) {
   const setZoom = useCallback((value: number, anchor?: { x: number; y: number }) => {
     const zoom = snapZoomTo100(clamp(value, MIN_ZOOM, MAX_ZOOM));
     targetZoomRef.current = clamp(zoom, MIN_ZOOM, MAX_ZOOM);
+    viewAnimation.current?.cancel();
     captureAnchor(anchor);
     startZoomAnimation();
   }, [captureAnchor, snapZoomTo100, startZoomAnimation]);
@@ -185,14 +207,22 @@ export function useCamera(wrapperRef: RefObject<HTMLDivElement | null>) {
     stopZoomAnimation();
     targetZoomRef.current = 1;
     anchorRef.current = null;
-    update({ x: 0, y: 0, zoom: 1, rotation: 0 });
-  }, [stopZoomAnimation, update]);
+    animateView(() => update({ x: 0, y: 0, zoom: 1, rotation: 0 }));
+  }, [animateView, stopZoomAnimation, update]);
   const controls = {
     getRotation: useCallback(() => Math.round(camera.rotation), []),
     getFlipped: useCallback(() => camera.flipped, []),
     setPercent: (p: number) => setZoom(p / 100 / pixelRatio()),
-    resetRotation: () => update({ rotation: 0 }),
-    toggleFlip: useCallback(() => update({ flipped: !camera.flipped }), [update]),
+    resetRotation: () => animateView(() => update({ rotation: 0 })),
+    // Mantém o ângulo entre -180 e 180, como no gesto de arrastar.
+    rotateBy: (degrees: number) =>
+      animateView(() =>
+        update({ rotation: ((camera.rotation + degrees + 540) % 360) - 180 }),
+      ),
+    toggleFlip: useCallback(
+      () => animateView(() => update({ flipped: !camera.flipped })),
+      [animateView, update],
+    ),
   };
 
   const handleWheel = (event: ReactWheelEvent<HTMLDivElement>) => {
@@ -207,6 +237,7 @@ export function useCamera(wrapperRef: RefObject<HTMLDivElement | null>) {
   const startPan = (event: ReactPointerEvent<HTMLDivElement>) => {
     event.preventDefault();
     event.currentTarget.setPointerCapture(event.pointerId);
+    viewAnimation.current?.cancel();
     const r = event.currentTarget.getBoundingClientRect();
     const cx = r.left + r.width / 2;
     const cy = r.top + r.height / 2;

@@ -11,3 +11,10 @@
 }
 [data-guide="thirds"]::after { background-size: 33.333% 33.333%; }
 [data-guide="grid"]::after { background-size: 6.25% 11.111%; }
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-guide="thirds"]::after { animation: guide-thirds 220ms ease-out; }
+  [data-guide="grid"]::after { animation: guide-grid 220ms ease-out; }
+}
+@keyframes guide-thirds { from { opacity: 0; } }
+@keyframes guide-grid { from { opacity: 0; } }
